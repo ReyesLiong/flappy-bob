@@ -404,7 +404,7 @@ function drawSyncPanel(ctx: Ctx, cx: number, top: number, h: number, game: Wings
   ctx.moveTo(cx, y - h * 0.012);
   ctx.lineTo(cx, y + h * 0.012);
   ctx.stroke();
-  const inSync = Math.abs(diff) < 0.15;
+  const inSync = game.inSync;
   ctx.beginPath();
   ctx.arc(cx + clamp(diff / 1.5, -1, 1) * half, y, h * 0.014, 0, Math.PI * 2);
   ctx.fillStyle = inSync ? LINE : HOT;

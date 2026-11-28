@@ -34,7 +34,16 @@ export class WingsGame {
   passTime = -10;
   passBullseye = false;
   bullseyes = 0;
+  /**
+   * How together the two wings are, 1 in sync to 0 apart. It needs matched tempos and
+   * flaps that land at the same moment. Drawn and heard only: flight rules never read it.
+   */
+  sync = 1;
+  /** Seconds flown, and seconds of that spent in sync, for the result card. */
+  flightTime = 0;
+  syncTime = 0;
 
+  private offset = 0; // how far apart the two wings' flaps land, 0 together to 1 alternating
   private wobble = 0;
   private spin = 0;
   private lastFlap: [number, number] = [-10, -10];
@@ -61,6 +70,10 @@ export class WingsGame {
     this.passTime = -10;
     this.passBullseye = false;
     this.bullseyes = 0;
+    this.sync = 1;
+    this.flightTime = 0;
+    this.syncTime = 0;
+    this.offset = 0;
     this.wobble = 0;
     this.spin = 0;
     this.lastFlap = [-10, -10];
@@ -78,6 +91,15 @@ export class WingsGame {
     return this.tempo[0] - this.tempo[1];
   }
 
+  get inSync() {
+    return this.sync > 0.7;
+  }
+
+  /** Share of the flight spent in sync, 0 to 100. */
+  get syncPercent() {
+    return this.flightTime > 0 ? Math.round((this.syncTime / this.flightTime) * 100) : 0;
+  }
+
   flap(wing: Wing) {
     if (this.phase === 'crashed') return;
     if (this.phase === 'ready') this.phase = 'flying';
@@ -87,6 +109,7 @@ export class WingsGame {
       this.wing = [1, 1];
       this.noteTempo(0);
       this.noteTempo(1);
+      this.offset *= 0.6;
       return;
     }
     // The left wing lifts the left side, so Bob rolls and slides to the right.
@@ -96,7 +119,19 @@ export class WingsGame {
     this.wobble += side * 0.18;
     const i = wing === 'left' ? 0 : 1;
     this.wing[i] = 1;
+    this.noteOffset(i);
     this.noteTempo(i);
+  }
+
+  /** Where this flap lands between the other wing's flaps: 0 on top of one, 1 half way between. */
+  private noteOffset(i: 0 | 1) {
+    const other = i === 0 ? 1 : 0;
+    const tempo = this.tempo[other] || this.tempo[i];
+    const since = this.time - this.lastFlap[other];
+    if (tempo <= 0 || since > 2) return;
+    const frac = (since * tempo) % 1;
+    const apart = Math.min(frac, 1 - frac) * 2;
+    this.offset = this.offset * 0.6 + apart * 0.4;
   }
 
   private noteTempo(i: 0 | 1) {
@@ -129,6 +164,14 @@ export class WingsGame {
       }
       return;
     }
+
+    if (this.tempo[0] > 0 && this.tempo[1] > 0) {
+      const tempoMatch = 1 - clamp(Math.abs(this.tempoDiff) / 0.6, 0, 1);
+      const target = Math.min(tempoMatch, 1 - this.offset);
+      this.sync += (target - this.sync) * Math.min(1, dt * 4);
+    }
+    this.flightTime += dt;
+    if (this.inSync) this.syncTime += dt;
 
     this.vy += (config.gravity - config.drag * this.vy) * dt;
     this.y += this.vy * dt;
@@ -170,10 +213,12 @@ export class WingsGame {
       const last = this.hoops[this.hoops.length - 1];
       const d = last ? last.d + wc.hoopSpacing : wc.firstHoop;
       if (d > wc.far) return;
-      const r = Math.max(wc.hoopRadiusMin, wc.hoopRadius - this.count * wc.hoopShrink);
+      // A gentle start: the first two hoops are big and dead ahead.
+      const easy = this.count < 2;
+      const r = easy ? wc.hoopRadius * 1.25 : Math.max(wc.hoopRadiusMin, wc.hoopRadius - this.count * wc.hoopShrink);
       let x = 0;
       let y = 0.5;
-      if (last && this.count > 0) {
+      if (last && !easy) {
         x = clamp(last.x + (Math.random() * 2 - 1) * wc.hoopXStep, -wc.hoopXRange, wc.hoopXRange);
         y = clamp(last.y + (Math.random() * 2 - 1) * wc.hoopYStep, wc.hoopYMin, wc.hoopYMax);
       }

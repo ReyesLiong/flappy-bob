@@ -2,6 +2,7 @@ import { config, wingsConfig as wc } from '../game/config';
 import type { Game } from '../game/game';
 import type { Hoop, WingsGame } from '../game/wings';
 import type { InputBus } from '../input/bus';
+import { MAX_LENGTH_CM, MIN_LENGTH_CM } from '../input/sim';
 
 // The pixel look: a flat daytime arcade style in our own art. Everything is drawn into a
 // small buffer (240 pixels tall) and scaled up without smoothing, so it comes out chunky.
@@ -45,8 +46,8 @@ const C = {
   panelEdge: '#7a4a1e',
   red: '#e8453c',
   green: '#3c9a3c',
-  left: '#3fa9f5',
-  right: '#f0568c',
+  left: '#35c24a', // the left weight is green
+  right: '#f0568c', // the right weight is pink
   title: '#ffd84a',
 };
 
@@ -792,7 +793,7 @@ function dottedRing(x: number, y: number, r: number, n: number, colour: string) 
   }
 }
 
-function pendulumIcon(x: number, y: number, len: number, swing: number, active: boolean, colour: string) {
+function pendulumIcon(x: number, y: number, len: number, swing: number, active: boolean, colour: string, r = 3) {
   b.fillStyle = C.ink;
   b.fillRect(Math.round(x) - 8, Math.round(y), 17, 1);
   const a = active ? swing * 0.42 : 0;
@@ -806,11 +807,11 @@ function pendulumIcon(x: number, y: number, len: number, swing: number, active: 
   b.stroke();
   b.fillStyle = C.ink;
   b.beginPath();
-  b.arc(bx + 0.5, by, 4, 0, Math.PI * 2);
+  b.arc(bx + 0.5, by, r + 1, 0, Math.PI * 2);
   b.fill();
   b.fillStyle = active ? colour : C.creamDark;
   b.beginPath();
-  b.arc(bx + 0.5, by, 3, 0, Math.PI * 2);
+  b.arc(bx + 0.5, by, r, 0, Math.PI * 2);
   b.fill();
 }
 
@@ -902,34 +903,48 @@ export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bu
   txt(`BEST ${best}   BULLSEYE ${game.bullseyes}`, cx, 40, 1, C.white);
   wfx.drawPop(t);
 
-  const px = W - 78;
-  panel(px, 5, 72, 58);
+  // Live mirror: each weight has its own panel in its own corner and colour, on the same
+  // side as the real one, so people watching can see the screen follow the rig.
   const tempos: [number, number] = [0, 0];
   for (const i of [0, 1] as const) {
     const bb = bus.bobs[i];
     tempos[i] = bb.active ? bb.flapsPerSec : game.tempo[i];
-    const ix = px + 18 + i * 36;
-    pendulumIcon(ix, 10, 6 + ((bb.lengthCm ?? 25) / 50) * 12, bb.swing, bb.active || game.wing[i] > 0, i === 0 ? C.left : C.right);
-    txt(tempos[i].toFixed(1), ix, 38, 1, C.ink, null);
+    const px = i === 0 ? 5 : W - 61;
+    panel(px, 5, 56, 66);
+    const live = bb.active || game.wing[i] > 0;
+    const range = MAX_LENGTH_CM - MIN_LENGTH_CM;
+    const len = 16 + (clamp(((bb.lengthCm ?? (MIN_LENGTH_CM + MAX_LENGTH_CM) / 2) - MIN_LENGTH_CM) / range, 0, 1)) * 22;
+    pendulumIcon(px + 28, 10, len, bb.swing, live, i === 0 ? C.left : C.right, 6);
+    txt(`${tempos[i].toFixed(1)}/S`, px + 28, 63, 1, C.ink, null);
   }
-  const diff = tempos[0] - tempos[1];
-  const inSync = Math.abs(diff) < 0.15;
-  b.fillStyle = C.ink;
-  b.fillRect(px + 8, 46, 56, 1);
-  b.fillRect(px + 36, 44, 1, 5);
-  b.fillStyle = inSync ? C.green : C.red;
-  b.fillRect(Math.round(px + 36 + clamp(diff / 1.5, -1, 1) * 26) - 2, 45, 4, 4);
-  txt(inSync ? 'IN SYNC' : 'OUT OF SYNC', px + 36, 55, 1, inSync ? C.green : C.red, null);
+
+  // The theme, front and centre: a sync bar under the score.
+  if (game.phase !== 'crashed') {
+    const inSync = game.inSync;
+    const bw = 84;
+    const bx = Math.round(cx - bw / 2);
+    roundRect(bx - 1, 49, bw + 2, 7, 1, C.ink);
+    b.fillStyle = C.cream;
+    b.fillRect(bx, 50, bw, 5);
+    b.fillStyle = inSync ? C.left : C.bob;
+    b.fillRect(bx, 50, Math.round(bw * clamp(game.sync, 0, 1)), 5);
+    b.fillStyle = C.ink;
+    b.fillRect(bx + Math.round(bw * 0.7), 50, 1, 5);
+    const shake = inSync || game.phase !== 'flying' ? 0 : Math.round(Math.sin(t * 40));
+    txt(inSync ? 'IN SYNC' : 'OUT OF SYNC', cx + shake, 65, 2, inSync ? C.white : C.title);
+  }
 
   if (game.phase === 'ready') {
     const pw = Math.min(W - 10, 284);
-    panel(cx - pw / 2, H - 66, pw, 56);
-    txt('SWING BOTH WEIGHTS', cx, H - 54, 2, C.ink, null);
-    txt('OR TAP F AND J TO FLY', cx, H - 40, 1, C.ink, null);
-    txt('BOTH FASTER: CLIMB', cx, H - 30, 1, C.panelEdge, null);
-    txt('LEFT FASTER: GO RIGHT   RIGHT FASTER: GO LEFT', cx, H - 21, 1, C.panelEdge, null);
+    panel(cx - pw / 2, H - 76, pw, 66);
+    txt('SWING BOTH WEIGHTS', cx, H - 64, 2, C.ink, null);
+    txt('OR TAP F AND J TO FLY', cx, H - 50, 1, C.ink, null);
+    txt('IN SYNC: BOB FLIES STRAIGHT', cx, H - 40, 1, C.panelEdge, null);
+    txt('OUT OF SYNC: HE VEERS AWAY FROM THE FAST WING', cx, H - 31, 1, C.panelEdge, null);
+    txt('BOTH FASTER: CLIMB', cx, H - 22, 1, C.panelEdge, null);
   }
-  if (game.phase === 'crashed') drawCrashPanel(W, H, game.crashedFor, `${game.threaded} HOOP${game.threaded === 1 ? '' : 'S'}`, game.reason, game.threaded >= best && game.threaded > 0, `BEST ${best}`);
+  if (game.phase === 'crashed')
+    drawCrashPanel(W, H, game.crashedFor, `${game.threaded} HOOP${game.threaded === 1 ? '' : 'S'}`, game.reason, game.threaded >= best && game.threaded > 0, `BEST ${best}`, `${game.syncPercent} PERCENT IN SYNC`);
 
   if (wfx.flash > 0) {
     b.fillStyle = 'rgba(255, 255, 255, 0.85)';
@@ -939,7 +954,7 @@ export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bu
 }
 
 /** The result card. It waits a moment after the crash, then slides up with a small overshoot. */
-function drawCrashPanel(W: number, H: number, since: number, score: string, reason: string, record: boolean, bestLine: string) {
+function drawCrashPanel(W: number, H: number, since: number, score: string, reason: string, record: boolean, bestLine: string, extra = '') {
   const delay = 0.3;
   if (since < delay) return;
   const k = clamp((since - delay) / 0.35, 0, 1);
@@ -949,7 +964,9 @@ function drawCrashPanel(W: number, H: number, since: number, score: string, reas
   const pw = 170;
   const top = Math.round(H / 2 - 34) + lift;
   bigTxt('CRASH!', cx, top - 18, 4, C.bob);
-  panel(cx - pw / 2, top, pw, 66);
+  const more = extra ? 12 : 0;
+  panel(cx - pw / 2, top, pw, 66 + more);
+  if (extra) txt(extra, cx, top + 59, 1, C.ink, null);
   txt('SCORE', cx - 40, top + 12, 1, C.panelEdge, null);
   txt(score, cx - 40, top + 28, 2, C.ink, null);
   txt('BEST', cx + 42, top + 12, 1, C.panelEdge, null);
@@ -965,7 +982,7 @@ function drawCrashPanel(W: number, H: number, since: number, score: string, reas
     roundRect(bx, by, 26, 9, 1, C.red);
     txt('NEW', bx + 13, by + 5, 1, C.white, null);
   }
-  if (since > 0.6 && Math.floor(since * 2.5) % 2 === 0) txt('SPACE: FLY AGAIN   R: TITLE', cx, top + 82, 1, C.white);
+  if (since > 0.6 && Math.floor(since * 2.5) % 2 === 0) txt('SPACE: FLY AGAIN   R: TITLE', cx, top + 82 + more, 1, C.white);
 }
 
 // ---------- Solo, side view ----------

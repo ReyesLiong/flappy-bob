@@ -11,8 +11,8 @@ import { HAND, MONO } from './render';
 type Ctx = CanvasRenderingContext2D;
 type Proj = (wx: number, wy: number, d: number) => { x: number; y: number; s: number };
 
-const LEFT_HUE = 186; // left wing: cyan
-const RIGHT_HUE = 312; // right wing: magenta
+const LEFT_HUE = 135; // left wing: green, like the left weight
+const RIGHT_HUE = 322; // right wing: pink, like the right weight
 const START_HUE = 200;
 const HUE_STEP = 31; // palette shift per hoop
 
@@ -592,7 +592,7 @@ function drawSyncNeon(ctx: Ctx, cx: number, top: number, h: number, game: WingsG
   const diff = tempos[0] - tempos[1];
   const y = top + h * 0.262;
   const half = pw * 0.4;
-  const inSync = Math.abs(diff) < 0.15;
+  const inSync = game.inSync;
   const colour = inSync ? '#ffffff' : hsl(diff > 0 ? LEFT_HUE : RIGHT_HUE, 100, 62);
   ctx.strokeStyle = 'rgba(190, 205, 255, 0.8)';
   ctx.lineWidth = Math.max(2, h * 0.004);
