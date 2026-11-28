@@ -9,7 +9,7 @@ export const config = {
   drag: 2.2, // air drag, stops the speed running away
 
   // Course
-  speed: 0.45,
+  speed: 0.3, // forward speed. Lower is easier: more time to line up each gap
   bobX: 0.38, // where Bob sits on screen, from the left edge
   bobRadius: 0.035,
   floor: 0.985,
