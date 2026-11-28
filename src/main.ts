@@ -172,6 +172,15 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
+/**
+ * Flight physics in small fixed steps, so Bob flies the same at any frame rate.
+ * Without this he sinks faster when the frame rate drops, for example while the camera is on.
+ */
+const STEP = 1 / 120;
+function advance(g: { update(dt: number): void }, dt: number) {
+  for (let left = dt; left > 1e-6; left -= STEP) g.update(Math.min(STEP, left));
+}
+
 let last = performance.now();
 let fps = 60;
 let clock = 0;
@@ -199,7 +208,7 @@ function frame(now: number) {
 
   if (screen === 'play' && mode === 'solo') {
     const wasFlying = game.phase === 'flying';
-    game.update(dt);
+    advance(game, dt);
     if (wasFlying && game.phase === 'crashed') sound.crash();
     if (wasFlying && game.phase === 'crashed' && game.metres > bestSolo) {
       bestSolo = game.metres;
@@ -210,7 +219,7 @@ function frame(now: number) {
   } else if (screen === 'play') {
     const wasFlying = wings.phase === 'flying';
     const threadedBefore = wings.threaded;
-    wings.update(dt);
+    advance(wings, dt);
     if (wings.threaded > threadedBefore) sound.hoop(wings.passBullseye);
     if (wasFlying && wings.phase === 'crashed') sound.crash();
     if (wasFlying && wings.phase === 'crashed' && wings.threaded > bestWings) {

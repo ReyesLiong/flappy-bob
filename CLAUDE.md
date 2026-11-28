@@ -48,6 +48,7 @@ Judges look for projects that are clever, surprising and delightful, not for eff
 - Tuning is all in `src/game/config.ts`: `config` for flight and the Solo course, `wingsConfig` for sideways motion and hoops. Hover tempo is gravity divided by kick.
 - The tracker works on a mirrored 640 by 360 frame and follows two weights by colour: slot 0 is the left wing (green), slot 1 the right wing (pink). A click in the left half of the camera check samples the left weight, the right half the right weight. In Solo only the left weight flies Bob. `SyntheticCamera` (key V on the camera screen) is a fake picture with both weights, for testing without a camera.
 - `WingsGame.sync` (1 together, 0 apart) needs matched tempos and flaps that land together. Renderers and sound read it, flight rules do not. `src/audio/sound.ts` synthesises all sound (no assets), M mutes.
+- Flight physics runs in fixed 1/120 s steps (`advance` in `src/main.ts`), so tuning does not change with the frame rate.
 - Wings is the default mode. The pixel Wings HUD has a weight panel in each top corner, and a sync bar and label under the score.
 - The game is still tuned for 12 to 50 cm strings. The tabletop rig uses 6 to 18 cm: see the retune note in PLAN.md section 5.
 - `game`, `wings`, `bus`, `simL`, `simR`, `tracker`, `sound`, `config` and `wingsConfig` are on `window` for tuning in the console.
