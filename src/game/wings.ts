@@ -28,6 +28,12 @@ export class WingsGame {
   flaps = 0;
   reason = '';
   hoops: Hoop[] = [];
+  /** Smoothed sideways speed, for banking the camera without shaking it. */
+  lean = 0;
+  /** When the last hoop was threaded, and whether it was dead centre. */
+  passTime = -10;
+  passBullseye = false;
+  bullseyes = 0;
 
   private wobble = 0;
   private spin = 0;
@@ -51,6 +57,10 @@ export class WingsGame {
     this.threaded = 0;
     this.flaps = 0;
     this.reason = '';
+    this.lean = 0;
+    this.passTime = -10;
+    this.passBullseye = false;
+    this.bullseyes = 0;
     this.wobble = 0;
     this.spin = 0;
     this.lastFlap = [-10, -10];
@@ -124,6 +134,7 @@ export class WingsGame {
     this.y += this.vy * dt;
     this.vx += (-wc.dragX * this.vx - wc.centre * this.x) * dt;
     this.x += this.vx * dt;
+    this.lean += (this.vx - this.lean) * Math.min(1, dt * 3);
 
     const r = wc.bobRadius;
     if (this.y < r) {
@@ -143,8 +154,11 @@ export class WingsGame {
       if (!h.done && h.d <= 0) {
         h.done = true;
         const miss = Math.hypot(this.x - h.x, this.y - h.y);
-        if (miss <= h.r - r * 0.6) this.threaded++;
-        else return this.crash('missed the hoop');
+        if (miss > h.r - r * 0.6) return this.crash('missed the hoop');
+        this.threaded++;
+        this.passTime = this.time;
+        this.passBullseye = miss < h.r * 0.3;
+        if (this.passBullseye) this.bullseyes++;
       }
     }
     while (this.hoops.length && this.hoops[0].d < -wc.cameraBack) this.hoops.shift();

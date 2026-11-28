@@ -1,7 +1,7 @@
 # Flappy Bob: build plan
 
-Status (Sat 28 Nov, 15:05): Solo is a completed draft and the fallback (git tag `solo-draft-1`). Wings is a keys-only prototype with a view from behind, waiting on the team's steering test (section 5). The tracker counts crossings on a synthetic test picture but has not yet been tried on a real weight.
-Next: run the Wings steering test, and try the tracker on a real weight, since that is the likeliest thing to fail.
+Status (Sat 28 Nov, 16:40): Solo is a completed draft and the fallback (git tag `solo-draft-1`). Wings is a keys-only prototype drawn as a blueprint style flight, waiting on the team's steering test (section 5). The tracker counts crossings on a synthetic test picture but has not yet been tried on a real weight.
+**The rig can only be built on Sunday.** Everything that does not need the rig must be finished on Saturday, so that Sunday morning is only build, calibrate and tune (section 7).
 
 ## 1. What it is
 
@@ -156,17 +156,25 @@ Title and mode select, calibration, play (HUD with distance, sync meter, per-wei
 - The character is Bob: a pendulum bob (a small weight on a string) with wings. Not a bird.
 - Obstacles are things that swing or tick: hanging weights, clock pendulums, metronome arms. No pipes.
 - Style: an engineer's notebook or blueprint. Hand-drawn lines, graph paper, one accent colour.
+- Solo is drawn as the notebook (paper, ink). Wings is drawn as the blueprint (blue sheet, white construction lines, orange accent).
+- Wings borrows the feel of the on-rails ring flight genre: a horizon, ground rushing past, a camera that banks, things streaming by, gates to fly through. It does not copy any one game. The roadside objects are metronomes that tick out of step, and the gates are rings on lab clamp stands.
 - The name nods to a classic, but the character, art, obstacles and levels are our own. Do not copy the look of any existing game.
 
 ## 7. Milestones
 
+The rig is built on Sunday, so the order is: all software on Saturday, the rig and tuning on Sunday morning.
+
 | When | Done means |
 | --- | --- |
-| M1: Sat 16:00 | Solo is playable with the space bar and the simulated pendulum. Separately, the tracker follows one real coloured weight and counts its crossings. First commit, private GitHub repo |
-| M2: Sat 18:15 | The real weight flies Bob in Solo. Calibration screen works. Leaderboard works. Rig version 1 stands up. Pushed |
-| M3: Sun 11:00 | Wings mode with two weights, sync meter, art pass, sounds |
-| M4: Sun 12:30 | Feature freeze. Flock only if M3 finished early. Then /hack-demo: demo script, submission text, AI usage statement |
-| Sun 14:00 | Submitted (deadline is 14:30) |
+| Done, Sat 14:35 | Solo playable on the space bar and the simulated pendulum. Tracker counts crossings on a synthetic picture. Private repo |
+| Done, Sat 16:40 | Wings prototype on keys and two simulated pendulums, drawn as a blueprint flight |
+| Sat evening, no rig needed | Wings steering test passed or hoops retuned. Tracker follows two weights (two colours, two zones) on the synthetic picture. Calibration for both colours. Leaderboard. Sounds. **Tracker tried on any bright object swung by hand in front of the camera**, which needs no rig and removes the biggest unknown |
+| Sun 10:00 to 11:00 | Rig built at the venue. Tracker calibrated on the real weights. Solo and Wings flown on them |
+| Sun 11:00 | Decision point: if the real weights cannot fly Bob, demo on keys and simulated pendulums with the rig shown, or switch to Desync |
+| Sun 11:00 to 12:30 | Flight tuning by playtesting, fixes only. Feature freeze 12:30 |
+| Sun 12:30 to 14:00 | /hack-demo: demo script, submission text, AI usage statement. Record a backup screen video. Submitted by 14:00 (deadline is 14:30) |
+
+Bring on Sunday: pole or two rulers, two binder clips or keyrings, string, two weights, two bright tapes or papers in different colours, sticky tape, two pens for handles.
 
 ## 8. Who does what (suggested)
 
@@ -183,6 +191,7 @@ Title and mode select, calibration, play (HUD with distance, sync meter, per-wei
 | Swing dies down too fast | Heavier weight, smoother loop, count tiny swings, or hold the string by hand |
 | Colour tracking picks up clothes or the hall | Change the wrap colour, hang a plain jacket behind, tighten the tolerance slider |
 | Two strings are too hard for a judge | Solo mode, or Wings with a wider tolerance setting |
+| The rig only exists from Sunday 10:00 | Try the tracker on Saturday with any bright object swung by hand. Have both colours calibrated within minutes on Sunday. Keep the keys and simulated pendulum demo ready |
 | Rig breaks on the day | Keyboard and simulated pendulum still give a playable demo, plus a screen recording |
 | Flight feels wrong at 2 flaps per second | Tune kick, gravity and drag in the config file |
 | Flappy Bob is not demoable by Sunday 11:00 | Switch to Desync, which already works |
