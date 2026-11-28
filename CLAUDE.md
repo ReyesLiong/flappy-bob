@@ -1,0 +1,59 @@
+# Flappy Bob (CamHack 2026)
+
+The team's hackathon project. **Read PLAN.md before writing any code.** It holds the design, the rig, the modules and the milestones.
+Conventions in ~/dev/projects/CLAUDE.md also apply (they load automatically).
+
+The earlier project, Desync, is the fallback. It lives in `~/dev/projects/camhack-2026` with its own repo. Do not edit it from here.
+
+## Event (read from camhack.org on 28 Nov 2026)
+
+- Cambridge Guildhall. Sat 28 Nov 10:00 to Sun 29 Nov 18:30. Venue closes 18:30 on Saturday (hacking can continue elsewhere) and reopens 10:00 Sunday.
+- **Submissions close Sun 14:30.** Judging 14:45 to 16:45, shortlist presentations 17:00, winners 18:00.
+- **The demo to judges is 3 minutes long.** One team member must demo live. A trivial fix to a breaking bug during the demo is allowed.
+- Theme: **"Out of Sync"**.
+- Submit from the team page on camhack.org. The team name is the project name: Flappy Bob.
+
+## Rules that affect how we work
+
+- Open source code and libraries are fine, but the project must be substantially new.
+- AI tools are allowed without limit, but the submission must describe how AI was used. Keep AI-USAGE.md current: append one line after each meaningful chunk of AI assisted work.
+- Our own character, art, obstacles and name. Do not copy the look, characters or levels of any existing game.
+
+## Judging
+
+Judges look for projects that are clever, surprising and delightful, not for effort. An idea anyone could get from a single prompt will not go far, and the team should be able to explain where the idea came from. README.md holds the origin story.
+
+## Priorities (Reyes's top rules)
+
+1. Work backwards from the demo moment in PLAN.md. Build only what it needs.
+2. A visible, physical wow moment: real pendulums flying something on screen.
+3. Fake everything off the demo path.
+4. It must work live at the judges' table: one laptop, its built-in camera, no network, no microphone, no cloud service. The keyboard fallback must always work.
+5. Not a rhythm game. Reyes ruled out anything scored on hitting or missing a beat.
+
+## Working mode
+
+- Get something running end to end first, then keep it working. Never end a session on a broken build.
+- Commit small and often. Push to a private GitHub repo unless told to make it public.
+- No refactors, test suites or abstractions unless they unblock the demo.
+- Feature freeze Sun 12:30. After that only fix bugs, rehearse and write the submission.
+- Tools: fnm for Node (put the version in `.nvmrc`), Vite + TypeScript. pnpm is installed.
+
+## Code state (milestone 1)
+
+- Run: `pnpm dev`, then http://localhost:5173. Check: `pnpm build` (type check plus bundle).
+- `src/input/bus.ts` is the seam. Sources (keyboard, `SimPendulum`, `Tracker`) call `bus.flap(wing, source)`. `src/main.ts` routes flaps to the game and owns the screens.
+- Flight and course tuning is all in `src/game/config.ts`. Hover tempo is gravity divided by kick.
+- The tracker works on a mirrored 640 by 360 frame. `SyntheticCamera` (key V on the camera screen) is a fake picture for testing without a camera.
+- `game`, `bus`, `sim`, `tracker` and `config` are on `window` for tuning in the console.
+- Keys are listed in README.md.
+
+## Team and kit
+
+- Team of 3: two engineers (Part IA) and one natural scientist.
+- Kit: laptops, string, ordinary weights wrapped in bright tape, chairs, a pole. No electronics.
+
+## Skills
+
+- /hack-scaffold: get a running, committed skeleton fast.
+- /hack-demo: demo script, submission text and the AI usage statement.
