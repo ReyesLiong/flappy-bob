@@ -51,20 +51,36 @@ export function drawCalibration(ctx: Ctx, w: number, h: number, tracker: Tracker
       ctx.textAlign = i === 0 ? 'left' : 'right';
       ctx.fillText(i === 0 ? 'LEFT WEIGHT' : 'RIGHT WEIGHT', view.x + (i === 0 ? small * 0.5 : view.w - small * 0.5), view.y + small * 0.4);
     }
+    const hands = tracker.control === 'hands';
     for (const i of [0, 1] as const) {
       if (!tracker.settings[i].target) continue;
       const sw = tracker.swings[i];
       const blob = tracker.blobs[i];
+      // The zone this colour is looked for in
+      const z = tracker.settings[i].zone;
+      const zx = view.x + z.x0 * view.w;
+      const zw = (z.x1 - z.x0) * view.w;
+      ctx.strokeStyle = SLOT_CSS[i];
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([3, 5]);
+      ctx.strokeRect(zx + 1, view.y + 1, zw - 2, view.h - 2);
+      ctx.setLineDash([]);
       ctx.lineWidth = 2;
       if (sw.amp > 0) {
-        // Dead band and centre line
+        // Dead band and centre line: upright for a swinging weight, level for a flapping hand
         ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
-        ctx.fillRect(view.x + (sw.centre - sw.band) * s, view.y, sw.band * 2 * s, view.h);
         ctx.strokeStyle = '#fff';
         ctx.setLineDash([8, 6]);
         ctx.beginPath();
-        ctx.moveTo(view.x + sw.centre * s, view.y);
-        ctx.lineTo(view.x + sw.centre * s, view.y + view.h);
+        if (hands) {
+          ctx.fillRect(zx, view.y + (sw.centre - sw.band) * s, zw, sw.band * 2 * s);
+          ctx.moveTo(zx, view.y + sw.centre * s);
+          ctx.lineTo(zx + zw, view.y + sw.centre * s);
+        } else {
+          ctx.fillRect(view.x + (sw.centre - sw.band) * s, view.y, sw.band * 2 * s, view.h);
+          ctx.moveTo(view.x + sw.centre * s, view.y);
+          ctx.lineTo(view.x + sw.centre * s, view.y + view.h);
+        }
         ctx.stroke();
         ctx.setLineDash([]);
       }
@@ -110,6 +126,7 @@ export function drawCalibration(ctx: Ctx, w: number, h: number, tracker: Tracker
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   let dull = false;
+  let stray = '';
   for (const i of [0, 1] as const) {
     const sw = tracker.swings[i];
     const blob = tracker.blobs[i];
@@ -124,6 +141,7 @@ export function drawCalibration(ctx: Ctx, w: number, h: number, tracker: Tracker
       ctx.fillRect(sx, ry + small, small * 4, small * 2.4);
       ctx.strokeRect(sx, ry + small, small * 4, small * 2.4);
       if (t.s < 0.35) dull = true;
+      if (blob.stray > Math.max(60, blob.count * 0.5)) stray = SLOT_NAME[i];
     }
     ry += big * 1.02;
     ctx.fillStyle = INK;
@@ -142,21 +160,30 @@ export function drawCalibration(ctx: Ctx, w: number, h: number, tracker: Tracker
     ry += small * 0.4;
   }
   ctx.fillStyle = INK;
-  for (const line of [`tolerance  ${tracker.settings[0].hueTol} degrees of hue`, `picture    ${tracker.status}, ${tracker.fps.toFixed(0)} fps`]) {
+  for (const line of [
+    `watching   ${tracker.control === 'hands' ? 'hands flapping up and down' : 'weights swinging'}`,
+    `tolerance  ${tracker.settings[0].hueTol} degrees of hue`,
+    `picture    ${tracker.status}, ${tracker.fps.toFixed(0)} fps`,
+  ]) {
     ctx.fillText(line, rx, ry, w - rx - pad * 0.5);
     ry += small * 1.45;
   }
+  ctx.fillStyle = ACCENT;
   if (dull) {
-    ctx.fillStyle = ACCENT;
     ctx.fillText('a colour is dull: wrap that weight', rx, ry);
     ctx.fillText('in something brighter', rx, ry + small * 1.45);
+    ry += small * 3.1;
+  }
+  if (stray) {
+    ctx.fillText(`something else in view matches the`, rx, ry);
+    ctx.fillText(`${stray} colour: move it or press [`, rx, ry + small * 1.45);
   }
   // Help, under the preview
   ctx.fillStyle = INK;
   let hy = view.y + view.h + small;
   const help = [
     'Click each weight to pick its colour: the left one in the left half, the right one in the right half.',
-    '[ and ] tighten or loosen the match.   Backspace forgets both colours.',
+    '[ and ] tighten or loosen the match.   Backspace forgets both colours.   H: weights or hands.',
     'V switches to a synthetic test picture (W/S and arrows up/down pull its strings).   C or Esc goes back.',
   ];
   for (const line of help) {

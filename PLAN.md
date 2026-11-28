@@ -66,8 +66,9 @@ Decided Sat evening: a small **tabletop goalpost** that stands in front of the l
 ### Fallbacks
 
 1. Table edge rig: two rulers taped flat on a table, 10 cm past the edge, laptop on a chair 80 cm in front (rig page, option C). Long strings, so no retune needed.
-2. Hold the strings by hand with no rig.
-3. Keys and simulated pendulums.
+2. Hold the strings by hand with no rig. The hand is the pivot.
+3. **Hands, no strings at all:** hold the green weight in the left hand and the pink one in the right, and flap them up and down like wings. Press H on the camera check to switch the tracker to this. Each hand is one wing, so flapping out of step still veers Bob. Built and tested on a synthetic picture.
+4. Keys and simulated pendulums.
 
 ## 4. Technical shape
 
@@ -137,7 +138,7 @@ The game is tuned for 12 to 50 cm strings and a hover of 2 flaps per second. The
 - `WingsGame.sync` runs from 1 (together) to 0 (apart). It needs matched tempos and flaps that land at the same moment. It is drawn, heard and reported only. Flight rules do not read it.
 - Steering is unchanged: the tempo difference slides Bob sideways.
 - On screen: a sync bar and a large IN SYNC or OUT OF SYNC label under the score, and the share of the flight spent in sync on the result card.
-- In sound: two steady tones that are one note in sync and beat against each other out of sync.
+- A steady sync tone was tried and removed (irritating). Sound is wing beats, a hoop chime and a crash.
 
 ### Modes, in build order
 
@@ -171,9 +172,7 @@ Title and mode select, calibration, play (HUD with distance, sync meter, per-wei
 
 - The character is Bob: a pendulum bob (a small weight on a string) with wings. Not a bird.
 - Obstacles are things that swing or tick: hanging weights, clock pendulums, metronome arms. No pipes.
-- Style: an engineer's notebook or blueprint. Hand-drawn lines, graph paper, one accent colour.
-- Solo is drawn as the notebook (paper, ink). Wings is drawn as the blueprint (blue sheet, white construction lines, orange accent).
-- Neon is an optional second look for Wings and the title (N on the title): a dark sheet, additive light and particles. The left wing is cyan and the right is magenta. A flap puffs that wing's colour. Threading a hoop flashes the ring, sends a shockwave and a wave of light down the tunnel, and shifts the palette. It is a general neon arcade style, not a copy of any one game.
+- Style: one pixel look, a bright daytime arcade style drawn at low resolution (decided Sat night). The notebook, blueprint and neon looks were removed.
 - Wings borrows the feel of the on-rails ring flight genre: a horizon, ground rushing past, a camera that banks, things streaming by, gates to fly through. It does not copy any one game. The roadside objects are metronomes that tick out of step, and the gates are rings on lab clamp stands.
 - The name nods to a classic, but the character, art, obstacles and levels are our own. Do not copy the look of any existing game.
 
@@ -230,4 +229,4 @@ Online play, accounts, mobile layout, a trained vision model, test suites, more 
 1. Does the laptop camera see the weights on the tabletop rig? (section 3)
 2. Does a short pendulum swing long enough? (section 3)
 3. Does the suggested split match the team?
-4. Is the notebook and blueprint look right?
+4. Which fallback do we rehearse: hands flapping, or keys?

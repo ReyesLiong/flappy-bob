@@ -128,6 +128,9 @@ window.addEventListener('keydown', (e) => {
     case 'Backspace':
       if (screen === 'calibrate') tracker.clearTargets();
       break;
+    case 'KeyH':
+      if (screen === 'calibrate') tracker.toggleControl();
+      break;
     case 'BracketLeft':
       tracker.adjustTolerance(-2);
       break;

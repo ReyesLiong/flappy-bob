@@ -1,9 +1,9 @@
-// Turns a weight's sideways position into flap events.
+// Turns a weight's position along one axis into flap events.
 // A flap is the weight crossing its centre line in either direction.
+// The axis is sideways for a swinging weight and up and down for a flapping hand.
 
 const WINDOW_MS = 2500; // must cover one full swing of the longest string
 const MIN_GAP_MS = 150; // jitter cannot double count
-const MIN_AMP_PX = 3; // a hanging or held weight does not flap
 
 export class SwingDetector {
   x = 0;
@@ -13,13 +13,17 @@ export class SwingDetector {
   flaps = 0;
   flapsPerSec = 0;
   lastFlapT = -1e9;
+  /** Smallest swing, in pixels each side, that counts. Below it the weight is hanging still or held. */
+  minAmp = 6;
 
   private hist: { t: number; x: number }[] = [];
+  private raw: number[] = [];
   private side = 0;
   private started = false;
 
   reset() {
     this.hist = [];
+    this.raw = [];
     this.side = 0;
     this.started = false;
     this.amp = 0;
@@ -32,7 +36,11 @@ export class SwingDetector {
   }
 
   /** Feed one position (pixels) at time t (ms). Returns true on a flap. */
-  update(rawX: number, t: number): boolean {
+  update(latest: number, t: number): boolean {
+    // Middle of the last three readings, so one wild frame cannot move the centre line.
+    this.raw.push(latest);
+    if (this.raw.length > 3) this.raw.shift();
+    const rawX = this.raw.length < 3 ? latest : [...this.raw].sort((a, b) => a - b)[1];
     this.x = this.started ? this.x * 0.4 + rawX * 0.6 : rawX;
     this.started = true;
     this.hist.push({ t, x: this.x });
@@ -48,7 +56,7 @@ export class SwingDetector {
     this.centre = (min + max) / 2;
     this.amp = (max - min) / 2;
     if (t - this.lastFlapT > 1500) this.flapsPerSec = 0;
-    if (this.amp < MIN_AMP_PX) return false;
+    if (this.amp < this.minAmp) return false;
 
     this.band = Math.max(1.5, this.amp * 0.2);
     const d = this.x - this.centre;

@@ -18,7 +18,7 @@ Then open http://localhost:5173 in Chrome. Node version is in `.nvmrc` (`fnm use
 | Space | Start, flap both wings, fly again after a crash |
 | F / J | Left wing / right wing |
 | 1 / 2 | On the title: Solo (one weight, side view) or Wings (two weights, view from behind) |
-| N | On the title: cycle the look (classic, neon, pixel). Pixel is the default and restyles everything. Neon restyles Wings and the title |
+| H | On the camera check: switch between watching swinging weights and watching hands flap up and down (the no rig fallback) |
 | P | Simulated pendulums on or off |
 | W / S | Pull or let out the left simulated string |
 | Up / Down | Pull or let out the right simulated string |
@@ -27,7 +27,7 @@ Then open http://localhost:5173 in Chrome. Node version is in `.nvmrc` (`fnm use
 | R | Back to the title |
 | D | Debug overlay |
 
-State: Wings is the default mode. The tracker follows two weights by colour (green left, pink right) and has been tested on a synthetic picture, not yet on real weights. Solo is the fallback (git tag `solo-draft-1`). See PLAN.md for the rig and what comes next.
+State: Wings is the default mode. The tracker follows two weights by colour (green left, pink right) and has been tested on a synthetic picture, not yet on real weights. If the rig fails, the same two colours held in the hands and flapped up and down fly Bob (H on the camera check). Solo is the fallback (git tag `solo-draft-1`). See PLAN.md for the rig and what comes next.
 
 In Wings, each weight is one wing. In sync, Bob flies straight. Out of sync, he veers away from the faster wing. Both faster climbs. Fly through the hoops.
 

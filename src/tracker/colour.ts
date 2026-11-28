@@ -13,6 +13,8 @@ export interface TrackSettings {
   satTol: number;
   minPixels: number;
   zone: { x0: number; y0: number; x1: number; y1: number }; // fractions of the frame
+  /** Where the weight was clicked, as a fraction of the frame width. The zone is built around it. */
+  homeX: number | null;
 }
 
 export interface Blob {
@@ -20,6 +22,8 @@ export interface Blob {
   x: number;
   y: number;
   count: number;
+  /** Matching pixels elsewhere in the zone. A big number means the background has this colour too. */
+  stray: number;
 }
 
 export const defaultSettings = (): TrackSettings => ({
@@ -28,6 +32,7 @@ export const defaultSettings = (): TrackSettings => ({
   satTol: 0.3,
   minPixels: 80,
   zone: { x0: 0, y0: 0, x1: 1, y1: 1 },
+  homeX: null,
 });
 
 export function rgbToHsv(r: number, g: number, b: number): Target {
@@ -45,18 +50,34 @@ export function rgbToHsv(r: number, g: number, b: number): Target {
   return { h, s: max === 0 ? 0 : d / max, v: max / 255 };
 }
 
-/** Average colour of a small patch, for click to sample. */
-export function averageColour(d: Uint8ClampedArray): Target {
+/**
+ * The colour of the object under a click. Averages only the most colourful pixels of the patch,
+ * so a click near the edge of the weight, or on a shiny highlight, still gives the weight's colour.
+ */
+export function sampleColour(d: Uint8ClampedArray): Target {
+  const n = d.length / 4;
+  const sat = new Float32Array(n);
+  let top = 0;
+  for (let i = 0; i < n; i++) {
+    const r = d[i * 4];
+    const g = d[i * 4 + 1];
+    const b = d[i * 4 + 2];
+    const max = Math.max(r, g, b);
+    sat[i] = max < 40 ? 0 : (max - Math.min(r, g, b)) / max;
+    if (sat[i] > top) top = sat[i];
+  }
   let r = 0;
   let g = 0;
   let b = 0;
-  const n = d.length / 4;
-  for (let i = 0; i < d.length; i += 4) {
-    r += d[i];
-    g += d[i + 1];
-    b += d[i + 2];
+  let used = 0;
+  for (let i = 0; i < n; i++) {
+    if (sat[i] < top * 0.7) continue;
+    r += d[i * 4];
+    g += d[i * 4 + 1];
+    b += d[i * 4 + 2];
+    used++;
   }
-  return rgbToHsv(r / n, g / n, b / n);
+  return rgbToHsv(r / used, g / used, b / used);
 }
 
 const CELL = 16;
@@ -74,7 +95,7 @@ export function findBlob(
   mask: Uint8Array,
 ): Blob {
   mask.fill(0);
-  const none: Blob = { found: false, x: 0, y: 0, count: 0 };
+  const none: Blob = { found: false, x: 0, y: 0, count: 0, stray: 0 };
   const t = s.target;
   if (!t) return none;
 
@@ -87,6 +108,7 @@ export function findBlob(
   const y1 = Math.min(H, Math.ceil(s.zone.y1 * H));
   const minSat = Math.max(0.2, t.s - s.satTol);
   const maxSat = t.s + s.satTol;
+  let total = 0;
 
   for (let y = y0; y < y1; y++) {
     for (let x = x0; x < x1; x++) {
@@ -110,6 +132,7 @@ export function findBlob(
       if (dh > 180) dh = 360 - dh;
       if (dh > s.hueTol) continue;
       mask[y * W + x] = 1;
+      total++;
       cells[(y >> 4) * cw + (x >> 4)]++;
     }
   }
@@ -142,6 +165,7 @@ export function findBlob(
       }
     }
   }
+  none.stray = total;
   if (best < s.minPixels) return none;
 
   // Exact centre of the matching pixels around that block.
@@ -163,5 +187,5 @@ export function findBlob(
     }
   }
   if (n < s.minPixels) return none;
-  return { found: true, x: sumX / n + 0.5, y: sumY / n + 0.5, count: n };
+  return { found: true, x: sumX / n + 0.5, y: sumY / n + 0.5, count: n, stray: total - n };
 }

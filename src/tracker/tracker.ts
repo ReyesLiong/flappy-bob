@@ -1,6 +1,6 @@
 import type { InputBus, Wing } from '../input/bus';
 
-import { averageColour, defaultSettings, findBlob, type Blob, type TrackSettings } from './colour';
+import { defaultSettings, findBlob, sampleColour, type Blob, type TrackSettings } from './colour';
 import { SwingDetector } from './swing';
 import { SyntheticCamera } from './synthetic';
 
@@ -8,8 +8,13 @@ const W = 640;
 const H = 360;
 const STORE = 'flappybob.tracker.v2';
 const OLD_STORE = 'flappybob.tracker.v1';
+const CONTROL = 'flappybob.control';
 const WINGS: [Wing, Wing] = ['left', 'right'];
-const noBlob = (): Blob => ({ found: false, x: 0, y: 0, count: 0 });
+const noBlob = (): Blob => ({ found: false, x: 0, y: 0, count: 0, stray: 0 });
+const JUMP_PX = 150; // further than a weight can travel in one frame
+const BAND = 0.2; // a swinging weight is only looked for this far either side of where it was clicked
+
+export type Control = 'weights' | 'hands';
 const CAMERA_FLAG = 'flappybob.camera';
 
 export type TrackerStatus = 'off' | 'starting' | 'camera' | 'synthetic' | 'error';
@@ -36,11 +41,16 @@ export class Tracker {
   private lastVideoTime = -1;
   private lastFrameAt = 0;
   private lostAt: [number, number] = [0, 0];
+  private lastGood: [{ x: number; y: number } | null, { x: number; y: number } | null] = [null, null];
+  private jumps: [number, number] = [0, 0];
+  /** Swinging weights are read sideways. Flapping hands are read up and down. */
+  control: Control = localStorage.getItem(CONTROL) === 'hands' ? 'hands' : 'weights';
 
   constructor(private bus: InputBus) {
     this.frame.width = W;
     this.frame.height = H;
     this.ctx = this.frame.getContext('2d', { willReadFrequently: true })!;
+    this.applyControl();
   }
 
   get running() {
@@ -145,15 +155,27 @@ export class Tracker {
       }
       img ??= this.ctx.getImageData(0, 0, W, H);
       const blob = findBlob(img.data, W, H, settings, this.masks[i]);
-      this.blobs[i] = blob;
       const swing = this.swings[i];
+      // A sudden leap across the picture is far more likely to be something else of the same
+      // colour than the weight. Ignore it unless it stays there.
+      const was = this.lastGood[i];
+      if (blob.found && was && Math.hypot(blob.x - was.x, blob.y - was.y) > JUMP_PX && ++this.jumps[i] < 4) {
+        blob.found = false;
+      } else if (blob.found) {
+        this.jumps[i] = 0;
+        this.lastGood[i] = { x: blob.x, y: blob.y };
+      }
+      this.blobs[i] = blob;
       if (blob.found) {
         this.lostAt[i] = 0;
-        if (swing.update(blob.x, now)) this.bus.flap(WINGS[i], 'tracker');
+        if (swing.update(this.control === 'hands' ? blob.y : blob.x, now)) this.bus.flap(WINGS[i], 'tracker');
       } else {
         // Hidden or held: send nothing. Forget the swing if it stays gone.
         if (!this.lostAt[i]) this.lostAt[i] = now;
-        if (now - this.lostAt[i] > 400) swing.reset();
+        if (now - this.lostAt[i] > 400) {
+          swing.reset();
+          this.lastGood[i] = null;
+        }
       }
       b.source = 'tracker';
       b.lengthCm = null;
@@ -171,9 +193,12 @@ export class Tracker {
     const i = fx < W / 2 ? 0 : 1;
     const x = Math.min(W - 9, Math.max(0, Math.round(fx) - 4));
     const y = Math.min(H - 9, Math.max(0, Math.round(fy) - 4));
-    this.settings[i].target = averageColour(this.ctx.getImageData(x, y, 9, 9).data);
+    this.settings[i].target = sampleColour(this.ctx.getImageData(x, y, 9, 9).data);
+    this.settings[i].homeX = fx / W;
     this.swings[i].reset();
     this.swings[i].flaps = 0;
+    this.lastGood[i] = null;
+    this.applyControl();
     this.save();
   }
 
@@ -181,6 +206,8 @@ export class Tracker {
   clearTargets() {
     for (const i of [0, 1] as const) {
       this.settings[i].target = null;
+      this.settings[i].homeX = null;
+      this.lastGood[i] = null;
       this.swings[i].reset();
       this.swings[i].flaps = 0;
     }
@@ -195,6 +222,32 @@ export class Tracker {
   /** Stops writing to the bus when the tracker is turned off. */
   release() {
     for (const b of this.bus.bobs) if (b.source === 'tracker') b.active = false;
+  }
+
+  /** Switch between swinging weights and flapping hands. */
+  toggleControl() {
+    this.control = this.control === 'weights' ? 'hands' : 'weights';
+    localStorage.setItem(CONTROL, this.control);
+    this.applyControl();
+    this.resetSwings();
+    this.save();
+  }
+
+  /**
+   * Where each colour is looked for. A swinging weight stays near where it was clicked, so only a
+   * band around that spot is searched and the rest of the room cannot be mistaken for it.
+   * A hand moves much further, so it gets its whole half of the picture.
+   */
+  private applyControl() {
+    this.bus.control = this.control;
+    for (const i of [0, 1] as const) {
+      const s = this.settings[i];
+      const home = s.homeX;
+      if (this.control === 'hands') s.zone = i === 0 ? { x0: 0, y0: 0, x1: 0.55, y1: 1 } : { x0: 0.45, y0: 0, x1: 1, y1: 1 };
+      else if (home !== null) s.zone = { x0: Math.max(0, home - BAND), y0: 0, x1: Math.min(1, home + BAND), y1: 1 };
+      else s.zone = { x0: 0, y0: 0, x1: 1, y1: 1 };
+      this.swings[i].minAmp = this.control === 'hands' ? 18 : 6;
+    }
   }
 
   private resetSwings() {

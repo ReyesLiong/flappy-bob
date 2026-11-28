@@ -32,6 +32,8 @@ export class InputBus {
   private listeners: Listener[] = [];
   /** Index 0 is the left weight, 1 is the right weight. */
   bobs: [BobState, BobState] = [blank(), blank()];
+  /** What the camera is watching: swinging weights, or coloured objects flapped by hand. */
+  control: 'weights' | 'hands' = 'weights';
 
   onFlap(fn: Listener) {
     this.listeners.push(fn);

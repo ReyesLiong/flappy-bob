@@ -938,7 +938,7 @@ export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bu
   if (game.phase === 'ready') {
     const pw = Math.min(W - 10, 284);
     panel(cx - pw / 2, H - 76, pw, 66);
-    txt('SWING BOTH WEIGHTS', cx, H - 64, 2, C.ink, null);
+    txt(bus.control === 'hands' ? 'FLAP BOTH HANDS' : 'SWING BOTH WEIGHTS', cx, H - 64, 2, C.ink, null);
     txt('OR TAP F AND J TO FLY', cx, H - 50, 1, C.ink, null);
     txt('IN SYNC: BOB FLIES STRAIGHT', cx, H - 40, 1, C.panelEdge, null);
     txt('OUT OF SYNC: HE VEERS AWAY FROM THE FAST WING', cx, H - 31, 1, C.panelEdge, null);
