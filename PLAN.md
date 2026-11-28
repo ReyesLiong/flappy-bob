@@ -1,6 +1,6 @@
 # Flappy Bob: build plan
 
-Status (Sat 28 Nov, 23:45): Wings is the hero mode and the default. The tracker follows two weights by colour (green left, pink right), tested on a synthetic picture only. The game has sound, a timing aware sync measure, a sync bar, live weight panels and two easy hoops at the start. Solo is the fallback (git tag `solo-draft-1`). Nothing has been tried on a real weight or a real camera picture yet.
+Status (Sat 28 Nov, 23:40): Wings is the hero mode and the default. The tracker follows two weights by colour (green left, pink right), tested on a synthetic picture only. The game has sound, a timing aware sync measure, a sync bar, live weight panels and two easy hoops at the start. Solo is the fallback (git tag `solo-draft-1`). Nothing has been tried on a real weight or a real camera picture yet.
 **The rig is built on Sunday morning.** It is now a small tabletop rig (section 3). The game is still tuned for long strings, so the retune in section 5 is the first job once the rig exists.
 
 ## 1. What it is
@@ -184,7 +184,7 @@ The rig is built on Sunday, so the order is: all software on Saturday, the rig a
 | --- | --- |
 | Done, Sat 14:35 | Solo playable on the space bar and the simulated pendulum. Tracker counts crossings on a synthetic picture. Private repo |
 | Done, Sat 16:40 | Wings prototype on keys and two simulated pendulums, drawn as a blueprint flight |
-| Done, Sat 23:45 | Tracker follows two weights by colour on the synthetic picture, with calibration for both. Sounds. Timing aware sync, sync bar, live weight panels, sync share on the result card. Two easy hoops at the start. Wings is the default. Wing colours match the weights |
+| Done, Sat 23:40 | Tracker follows two weights by colour on the synthetic picture, with calibration for both. Sounds. Timing aware sync, sync bar, live weight panels, sync share on the result card. Two easy hoops at the start. Wings is the default. Wing colours match the weights |
 | Still to do, no rig needed | **Camera view test with any bright object** (section 3). Wings steering test by a teammate. Leaderboard (stretch) |
 | Sun, first job with the rig | Retune for short strings (section 5), then re-run the steering test |
 | Sun 10:00 to 11:00 | Rig built at the venue. Tracker calibrated on the real weights. Solo and Wings flown on them |
