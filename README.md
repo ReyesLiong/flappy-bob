@@ -18,7 +18,7 @@ Then open http://localhost:5173 in Chrome. Node version is in `.nvmrc` (`fnm use
 | Space | Start, flap both wings, fly again after a crash |
 | F / J | Left wing / right wing |
 | 1 / 2 | On the title: Solo (one weight, side view) or Wings (two weights, view from behind) |
-| N | On the title: cycle the look (classic, neon, pixel). Neon restyles Wings and the title. Pixel restyles everything |
+| N | On the title: cycle the look (classic, neon, pixel). Pixel is the default and restyles everything. Neon restyles Wings and the title |
 | P | Simulated pendulums on or off |
 | W / S | Pull or let out the left simulated string |
 | Up / Down | Pull or let out the right simulated string |

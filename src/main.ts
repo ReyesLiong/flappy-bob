@@ -32,7 +32,7 @@ let mode: Mode = localStorage.getItem('flappybob.mode') === 'wings' ? 'wings' : 
 // The look is separate from the mode. Neon restyles Wings and the title (Solo keeps the notebook).
 // Pixel restyles everything.
 const savedLook = localStorage.getItem('flappybob.look') as Look | null;
-let look: Look = savedLook && LOOKS.includes(savedLook) ? savedLook : 'classic';
+let look: Look = savedLook && LOOKS.includes(savedLook) ? savedLook : 'pixel';
 let debug = false;
 let simOn = false;
 let bestSolo = Number(localStorage.getItem('flappybob.best') ?? 0) || 0;
