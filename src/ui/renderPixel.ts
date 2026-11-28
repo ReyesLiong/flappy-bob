@@ -1163,6 +1163,6 @@ export function drawTitlePixel(ctx: B, w: number, h: number, time: number, mode:
   if (Math.floor(time * 2.5) % 2 === 0) txt('PRESS SPACE', cx, 187, 2, C.white);
   const input = cameraOn ? 'CAMERA ON' : simOn ? 'SIM PENDULUMS' : 'KEYBOARD';
   txt(`LOOK: PIXEL   N: NEXT LOOK   INPUT: ${input}`, cx, floorY + 20, 1, C.cream, C.soilDark);
-  txt('P SIM  W/S LEFT  UP/DOWN RIGHT  C CAMERA  D DEBUG', cx, floorY + 31, 1, C.cream, C.soilDark);
+  txt('P SIM  W/S LEFT  UP/DOWN RIGHT  C CAMERA  M MUTE  D DEBUG', cx, floorY + 31, 1, C.cream, C.soilDark);
   present(ctx, w, h, 0);
 }

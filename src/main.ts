@@ -1,3 +1,4 @@
+import { sound } from './audio/sound';
 import { config, wingsConfig } from './game/config';
 import { Game } from './game/game';
 import { WingsGame } from './game/wings';
@@ -58,6 +59,7 @@ bus.onFlap((e) => {
     return;
   }
   g.flap(e.wing);
+  sound.flap(e.wing);
 });
 
 function startPlay() {
@@ -92,7 +94,11 @@ window.addEventListener('keydown', (e) => {
   held.add(e.code);
   if (e.code === 'ArrowUp' || e.code === 'ArrowDown') e.preventDefault();
   if (e.repeat) return;
+  sound.unlock(); // browsers only allow sound after a key press
   switch (e.code) {
+    case 'KeyM':
+      sound.toggleMute();
+      break;
     case 'KeyR':
       current().reset();
       screen = 'title';
@@ -194,6 +200,7 @@ function frame(now: number) {
   if (screen === 'play' && mode === 'solo') {
     const wasFlying = game.phase === 'flying';
     game.update(dt);
+    if (wasFlying && game.phase === 'crashed') sound.crash();
     if (wasFlying && game.phase === 'crashed' && game.metres > bestSolo) {
       bestSolo = game.metres;
       localStorage.setItem('flappybob.best', bestSolo.toFixed(2));
@@ -202,7 +209,10 @@ function frame(now: number) {
     else drawGame(ctx, cssW, cssH, game, bus, bestSolo);
   } else if (screen === 'play') {
     const wasFlying = wings.phase === 'flying';
+    const threadedBefore = wings.threaded;
     wings.update(dt);
+    if (wings.threaded > threadedBefore) sound.hoop(wings.passBullseye);
+    if (wasFlying && wings.phase === 'crashed') sound.crash();
     if (wasFlying && wings.phase === 'crashed' && wings.threaded > bestWings) {
       bestWings = wings.threaded;
       localStorage.setItem('flappybob.best.wings', String(bestWings));
@@ -219,6 +229,8 @@ function frame(now: number) {
     else if (look === 'neon') drawTitleNeon(ctx, cssW, cssH, clock, mode, simOn, tracker.running);
     else drawTitle(ctx, cssW, cssH, clock, mode, simOn, tracker.running);
   }
+
+  sound.setSync(wings.sync, screen === 'play' && mode === 'wings' && wings.phase === 'flying');
 
   if (debug) {
     const b = bus.bobs;
@@ -250,4 +262,4 @@ requestAnimationFrame(frame);
 if (Tracker.wantsCamera()) void tracker.startCamera();
 
 // Handy in the console while tuning.
-Object.assign(window, { game, wings, bus, simL, simR, tracker, config, wingsConfig });
+Object.assign(window, { game, wings, bus, simL, simR, tracker, config, wingsConfig, sound });
