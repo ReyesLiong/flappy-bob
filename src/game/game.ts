@@ -1,5 +1,6 @@
 import { config } from './config';
 import type { Wing } from '../input/bus';
+import { crashQuip, type CrashKind } from './quips';
 
 export type Phase = 'ready' | 'flying' | 'crashed';
 export type Mode = 'solo';
@@ -25,6 +26,9 @@ export class Game {
   wing: [number, number] = [0, 0];
   tempo = 0; // flaps per second, smoothed
   flaps = 0;
+  /** The result card's headline and line for the last crash. */
+  headline = '';
+  reason = '';
   obstacles: Obstacle[] = [];
 
   private lastFlapTime = -10;
@@ -103,7 +107,8 @@ export class Game {
     while (this.nextX < this.distance + 3) this.spawn();
     while (this.obstacles.length && this.obstacles[0].x < this.distance - 1.5) this.obstacles.shift();
 
-    if (this.y > config.floor - r || this.hitsObstacle()) this.crash();
+    if (this.y > config.floor - r) this.crash('floor');
+    else if (this.hitsObstacle()) this.crash('obstacle');
   }
 
   private spawn() {
@@ -139,8 +144,11 @@ export class Game {
     return dx * dx + dy * dy < r * r;
   }
 
-  private crash() {
+  private crash(kind: CrashKind) {
     this.phase = 'crashed';
+    const quip = crashQuip(kind);
+    this.headline = quip.headline;
+    this.reason = quip.line;
     this.crashedFor = 0;
     this.vy = -0.5;
   }

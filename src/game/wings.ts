@@ -1,6 +1,7 @@
 import { config, wingsConfig as wc } from './config';
 import type { Wing } from '../input/bus';
 import type { Phase } from './game';
+import { crashQuip, type CrashKind } from './quips';
 
 export interface Hoop {
   d: number; // depth ahead of Bob. 0 is Bob's plane, negative is behind him.
@@ -26,6 +27,8 @@ export class WingsGame {
   tempo: [number, number] = [0, 0];
   threaded = 0;
   flaps = 0;
+  /** The result card's headline and line for the last crash. */
+  headline = '';
   reason = '';
   hoops: Hoop[] = [];
   /** Smoothed sideways speed, for banking the camera without shaking it. */
@@ -65,6 +68,7 @@ export class WingsGame {
     this.tempo = [0, 0];
     this.threaded = 0;
     this.flaps = 0;
+    this.headline = '';
     this.reason = '';
     this.lean = 0;
     this.passTime = -10;
@@ -188,7 +192,7 @@ export class WingsGame {
       this.x = clamp(this.x, -wc.xMax, wc.xMax);
       this.vx = 0;
     }
-    if (this.y > config.floor - r) return this.crash('hit the floor');
+    if (this.y > config.floor - r) return this.crash('floor');
 
     const step = wc.speed * dt;
     this.travelled += step;
@@ -197,7 +201,7 @@ export class WingsGame {
       if (!h.done && h.d <= 0) {
         h.done = true;
         const miss = Math.hypot(this.x - h.x, this.y - h.y);
-        if (miss > h.r - r * 0.6) return this.crash('missed the hoop');
+        if (miss > h.r - r * 0.6) return this.crash('hoop');
         this.threaded++;
         this.passTime = this.time;
         this.passBullseye = miss < h.r * 0.3;
@@ -227,9 +231,11 @@ export class WingsGame {
     }
   }
 
-  private crash(reason: string) {
+  private crash(kind: CrashKind) {
     this.phase = 'crashed';
-    this.reason = reason;
+    const quip = crashQuip(kind);
+    this.headline = quip.headline;
+    this.reason = quip.line;
     this.crashedFor = 0;
     this.vy = -0.5;
   }

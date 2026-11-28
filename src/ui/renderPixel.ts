@@ -131,6 +131,7 @@ const GLYPHS: Record<string, string> = {
   ':': '.....|.##..|.##..|.....|.##..|.##..|.....',
   '-': '.....|.....|.....|.###.|.....|.....|.....',
   '!': '..#..|..#..|..#..|..#..|..#..|.....|..#..',
+  '?': '.###.|#...#|....#|...#.|..#..|.....|..#..',
   '+': '.....|..#..|..#..|#####|..#..|..#..|.....',
   '(': '...#.|..#..|.#...|.#...|.#...|..#..|...#.',
   ')': '.#...|..#..|...#.|...#.|...#.|..#..|.#...',
@@ -944,7 +945,7 @@ export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bu
     txt('BOTH FASTER: CLIMB', cx, H - 22, 1, C.panelEdge, null);
   }
   if (game.phase === 'crashed')
-    drawCrashPanel(W, H, game.crashedFor, `${game.threaded} HOOP${game.threaded === 1 ? '' : 'S'}`, game.reason, game.threaded >= best && game.threaded > 0, `BEST ${best}`, `${game.syncPercent} PERCENT IN SYNC`);
+    drawCrashPanel(W, H, game.crashedFor, String(game.threaded), game.reason, game.threaded >= best && game.threaded > 0, `BEST ${best}`, `${game.syncPercent} PERCENT IN SYNC`, game.headline);
 
   if (wfx.flash > 0) {
     b.fillStyle = 'rgba(255, 255, 255, 0.85)';
@@ -954,7 +955,7 @@ export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bu
 }
 
 /** The result card. It waits a moment after the crash, then slides up with a small overshoot. */
-function drawCrashPanel(W: number, H: number, since: number, score: string, reason: string, record: boolean, bestLine: string, extra = '') {
+function drawCrashPanel(W: number, H: number, since: number, score: string, reason: string, record: boolean, bestLine: string, extra = '', headline = 'CRASH!') {
   const delay = 0.3;
   if (since < delay) return;
   const k = clamp((since - delay) / 0.35, 0, 1);
@@ -963,7 +964,7 @@ function drawCrashPanel(W: number, H: number, since: number, score: string, reas
   const cx = W / 2;
   const pw = 170;
   const top = Math.round(H / 2 - 34) + lift;
-  bigTxt('CRASH!', cx, top - 18, 4, C.bob);
+  bigTxt(headline, cx, top - 18, 4, C.bob);
   const more = extra ? 12 : 0;
   panel(cx - pw / 2, top, pw, 66 + more);
   if (extra) txt(extra, cx, top + 59, 1, C.ink, null);
@@ -1115,7 +1116,7 @@ export function drawSoloPixel(ctx: B, w: number, h: number, game: Game, bus: Inp
     txt('FASTER: CLIMB   SLOWER: SINK', cx, floorY - 21, 1, C.panelEdge, null);
   }
   if (game.phase === 'crashed')
-    drawCrashPanel(W, H, game.crashedFor, `${game.metres.toFixed(1)}M`, 'KEEP THE SWING STEADY', game.metres >= best && game.metres > 0, `BEST ${best.toFixed(1)}M`);
+    drawCrashPanel(W, H, game.crashedFor, `${game.metres.toFixed(1)}M`, game.reason, game.metres >= best && game.metres > 0, `BEST ${best.toFixed(1)}M`, '', game.headline);
 
   if (sfx.flash > 0) {
     b.fillStyle = 'rgba(255, 255, 255, 0.85)';

@@ -4,11 +4,9 @@
 import type { Wing } from '../input/bus';
 
 const MUTE_KEY = 'flappybob.muted';
-const DRONE_HZ = 220;
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
-let drone: { right: OscillatorNode; gain: GainNode } | null = null;
 let muted = localStorage.getItem(MUTE_KEY) === '1';
 
 /** Browsers only allow sound after a key press, so call this from a key handler. */
@@ -84,34 +82,4 @@ function crash() {
   src.start(t);
 }
 
-/**
- * The theme, heard: two steady tones, one per wing. In sync they are the same note.
- * As the wings fall out of sync the right one drifts sharp, and the two beat against each other.
- * sync is 1 together to 0 apart. Call every frame.
- */
-function setSync(sync: number, flying: boolean) {
-  if (!ctx || !master) return;
-  if (!drone) {
-    const gain = ctx.createGain();
-    gain.gain.value = 0;
-    gain.connect(master);
-    const voice = (pan: number) => {
-      const osc = ctx!.createOscillator();
-      const panner = ctx!.createStereoPanner();
-      osc.type = 'sine';
-      osc.frequency.value = DRONE_HZ;
-      panner.pan.value = pan;
-      osc.connect(panner).connect(gain);
-      osc.start();
-      return osc;
-    };
-    voice(-0.4);
-    drone = { right: voice(0.4), gain };
-  }
-  const t = ctx.currentTime;
-  const apart = Math.min(1, Math.max(0, 1 - sync));
-  drone.right.frequency.setTargetAtTime(DRONE_HZ + apart * 7, t, 0.08);
-  drone.gain.gain.setTargetAtTime(flying ? 0.05 + apart * 0.05 : 0, t, 0.15);
-}
-
-export const sound = { unlock, toggleMute, flap, hoop, crash, setSync, isMuted: () => muted };
+export const sound = { unlock, toggleMute, flap, hoop, crash, isMuted: () => muted };
