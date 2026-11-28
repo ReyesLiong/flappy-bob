@@ -23,6 +23,12 @@ export const config = {
   margin: 0.08,
 
   metresPerScreen: 1,
+
+  // Hands fallback: one hand stroke is one flap, where a swinging weight flaps twice per swing.
+  // Each stroke lifts this many times as much, so the flapping pace needed to hover stays human.
+  // Hover pace is (gravity / kick) / handsPower strokes per second for each hand: 1.33 at 1.5.
+  // Higher is less tiring but each stroke hops Bob further, so he is harder to place.
+  handsPower: 1.5,
 };
 
 // Wings mode: two weights, one per wing, seen from behind. Bob flies into the screen.

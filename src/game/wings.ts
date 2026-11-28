@@ -104,12 +104,13 @@ export class WingsGame {
     return this.flightTime > 0 ? Math.round((this.syncTime / this.flightTime) * 100) : 0;
   }
 
-  flap(wing: Wing) {
+  /** power scales the lift and the sideways shove of this flap. */
+  flap(wing: Wing, power = 1) {
     if (this.phase === 'crashed') return;
     if (this.phase === 'ready') this.phase = 'flying';
     this.flaps++;
     if (wing === 'both') {
-      this.vy -= config.kick;
+      this.vy -= config.kick * power;
       this.wing = [1, 1];
       this.noteTempo(0);
       this.noteTempo(1);
@@ -118,8 +119,8 @@ export class WingsGame {
     }
     // The left wing lifts the left side, so Bob rolls and slides to the right.
     const side = wing === 'left' ? 1 : -1;
-    this.vy -= config.kick / 2;
-    this.vx += side * wc.slideKick;
+    this.vy -= (config.kick / 2) * power;
+    this.vx += side * wc.slideKick * power;
     this.wobble += side * 0.18;
     const i = wing === 'left' ? 0 : 1;
     this.wing[i] = 1;

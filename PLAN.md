@@ -67,7 +67,7 @@ Decided Sat evening: a small **tabletop goalpost** that stands in front of the l
 
 1. Table edge rig: two rulers taped flat on a table, 10 cm past the edge, laptop on a chair 80 cm in front (rig page, option C). Long strings, so no retune needed.
 2. Hold the strings by hand with no rig. The hand is the pivot.
-3. **Hands, no strings at all:** hold the green weight in the left hand and the pink one in the right, and flap them up and down like wings. Press H on the camera check to switch the tracker to this. Each hand is one wing, so flapping out of step still veers Bob. Built and tested on a synthetic picture.
+3. **Hands, no strings at all:** hold the green weight in the left hand and the pink one in the right, and flap them up and down like wings. Press H on the camera check to switch the tracker to this. Each hand is one wing, so flapping out of step still veers Bob. One up and down is one flap. About 1.3 strokes per second per hand hovers, faster climbs (`handsPower` in `src/game/config.ts` tunes this). Built and tested on a synthetic picture.
 4. Keys and simulated pendulums.
 
 ## 4. Technical shape

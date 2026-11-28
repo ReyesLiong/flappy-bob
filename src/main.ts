@@ -50,7 +50,8 @@ bus.onFlap((e) => {
     if (e.source === 'keyboard' && e.wing === 'both' && g.crashedFor > 0.6) fresh();
     return;
   }
-  g.flap(e.wing);
+  // A hand stroke is one flap where a swinging weight gives two, so it counts for more.
+  g.flap(e.wing, e.source === 'tracker' && tracker.control === 'hands' ? config.handsPower : 1);
   sound.flap(e.wing);
 });
 

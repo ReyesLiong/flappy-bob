@@ -57,12 +57,12 @@ export class Game {
     return this.distance * config.metresPerScreen;
   }
 
-  flap(wing: Wing) {
+  flap(wing: Wing, power = 1) {
     if (this.phase === 'crashed') return;
     if (this.phase === 'ready') this.phase = 'flying';
     // Solo: every crossing flaps both wings.
     const full = this.mode === 'solo' || wing === 'both';
-    this.vy -= config.kick * (full ? 1 : 0.5);
+    this.vy -= config.kick * (full ? 1 : 0.5) * power;
     if (full || wing === 'left') this.wing[0] = 1;
     if (full || wing === 'right') this.wing[1] = 1;
     this.flaps++;

@@ -246,7 +246,7 @@ export class Tracker {
       if (this.control === 'hands') s.zone = i === 0 ? { x0: 0, y0: 0, x1: 0.55, y1: 1 } : { x0: 0.45, y0: 0, x1: 1, y1: 1 };
       else if (home !== null) s.zone = { x0: Math.max(0, home - BAND), y0: 0, x1: Math.min(1, home + BAND), y1: 1 };
       else s.zone = { x0: 0, y0: 0, x1: 1, y1: 1 };
-      this.swings[i].minAmp = this.control === 'hands' ? 18 : 6;
+      this.swings[i].strokes = this.control === 'hands';
     }
   }
 
