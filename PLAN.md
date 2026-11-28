@@ -1,7 +1,7 @@
 # Flappy Bob: build plan
 
-Status (Sat 28 Nov, 16:40): Solo is a completed draft and the fallback (git tag `solo-draft-1`). Wings is a keys-only prototype drawn as a blueprint style flight, waiting on the team's steering test (section 5). The tracker counts crossings on a synthetic test picture but has not yet been tried on a real weight.
-**The rig can only be built on Sunday.** Everything that does not need the rig must be finished on Saturday, so that Sunday morning is only build, calibrate and tune (section 7).
+Status (Sat 28 Nov, 23:45): Wings is the hero mode and the default. The tracker follows two weights by colour (green left, pink right), tested on a synthetic picture only. The game has sound, a timing aware sync measure, a sync bar, live weight panels and two easy hoops at the start. Solo is the fallback (git tag `solo-draft-1`). Nothing has been tried on a real weight or a real camera picture yet.
+**The rig is built on Sunday morning.** It is now a small tabletop rig (section 3). The game is still tuned for long strings, so the retune in section 5 is the first job once the rig exists.
 
 ## 1. What it is
 
@@ -22,51 +22,52 @@ The demo is 3 minutes, so one attempt must fit in about 40 seconds including han
 
 ## 3. The rig
 
-Chosen for the easiest build that still gives smooth live control: a fixed loop per pendulum, with the player holding the free end of the string.
+Decided Sat evening: a small **tabletop goalpost** that stands in front of the laptop. Two pendulums, one string each, one weight per wing. Drawings to scale, the parts list and how to make the weights and string are on the rig page: https://claude.ai/artifact/U45qwPTJxNrcPPWTYYUgMa
 
-### Layout
+### Layout (top view)
 
 ```
-        player stands here, one handle in each hand
-                 |                |
-   chair ===[loop]================[loop]=== chair     pole across two chair backs (about 90 cm up)
-                 |                |
-                (L)              (R)                  weights, 40 cm apart, swinging side to side
-   
-                    [ laptop ]                        on a third chair seat, about 80 cm in front,
-                                                      screen and camera facing the player
+              [ laptop, lid near upright, camera facing the player ]
+                               ^
+                               |  about 40 cm from the camera
+                               v
+   (bottle)=====[clip]=================[clip]=====(bottle)    flat stick, 50 cm, across the caps
+                GREEN                  PINK                   weights, 19 cm apart, swing left and right
+                  |                     |
+                [pen]                 [pen]                   slide a pen along the table to pull
+                          PLAYER
 ```
 
 ### Parts
 
 | Part | What to use |
 | --- | --- |
-| Support | A pole about 1.2 m long (broom handle or similar) taped across the tops of two chair backs. No pole: tape a ruler to each chair back so it sticks out 20 cm, one pendulum per chair |
-| Loops | Two binder clips or keyrings on the pole, 40 cm apart. The string runs through the metal loop. Smooth metal matters, because friction here is what kills the swing |
-| String | Thin and not stretchy, about 1.5 m each |
-| Weights | Ordinary weights of 100 g or more, compact, each wrapped in bright tape or paper about 5 cm across. Two different colours (for example pink on the left, green on the right) that nobody is wearing |
-| Handles | Tie each free end to a pen, held like a T-handle |
-| Stopper knots | One knot so the pendulum cannot get shorter than about 12 cm, and a marker at 25 cm (the hover length) so players can find it by feel |
-| Laptop | On a chair seat about 80 cm in front of the pole, lid tilted so the camera sees both weights across their whole range, roughly 35 cm to 80 cm above the floor |
+| Supports | Two full 2 litre water bottles, labels off, about 45 cm apart |
+| Crossbar | A flat stick about 50 cm long taped across the caps, 33 cm up (metre rule, or two 30 cm rulers overlapped 10 cm and taped tight) |
+| Pivots | Two binder clips on the stick, 19 cm apart, handles taped still. The string runs over the handle wire, between two wraps of tape 2 mm apart so it cannot slide sideways |
+| String | Waxed dental floss, about 70 cm each |
+| Weights | 15 2p coins each (107 g), string harness crossed underneath, wrapped tight in tape. **Green on the left, hot pink on the right**. Blue is the spare colour. Not orange or yellow |
+| Handles | A pen tied to each free end, slid along the table. Tape marks on the table show the hover position |
+| Stoppers | A lump of tape on each string so the weight cannot get closer than 6 cm to the clip |
+| Laptop | On the table, lid near upright, camera about 40 cm from the stick |
 
 ### How it is played
 
-- The player stands behind the pole, facing the laptop, and pulls the handles back towards themselves.
-- Pull: the string shortens, the swing speeds up, Bob climbs. Let out: the swing slows, Bob sinks.
-- Useful range: about 12 cm to 50 cm of string, which is about 2.9 down to 1.4 flaps per second. 25 cm is about 2 flaps per second.
-- Swings are small, about 10 cm either side, along the line of the pole.
-- Catching a weight stops that wing.
+- The player sits or stands behind the goalpost, facing the laptop, one pen in each hand. Two players can take one pen each.
+- Slide the pen towards you: the string shortens, the swing speeds up, that wing flaps faster.
+- String range: 6 to 18 cm below the clip, which is 4.1 down to 2.35 flaps per second. Hover is 11 cm, 3.0 flaps per second.
+- Swings are small, about 2 cm either side.
 
-### Why this setup
+### Unknowns to settle first
 
-- One hand per pendulum, and the control is continuous, not on or off.
-- The pivot is fixed, so the swing is real pendulum physics and not arm waving.
-- Pulling the string in rhythm feeds energy back in, which counters damping.
-- It needs only chairs, a pole, string, tape and two clips.
+- **Camera view.** A laptop camera points at faces. The weights hang 14 to 26 cm above the table, 40 cm away. Test on the camera screen (C) with any bright object. If the low position is cut off, tilt the lid forward or stand the bottles on books.
+- **Damping.** Short pendulums die out about 1.5 times sooner. Dense weights, a rigid stick and a smooth pivot are what matter. Decay test: 5 cm out at full length, time to half width. Over 30 s is good, under 15 s means fix the pivot.
 
-### Fallback
+### Fallbacks
 
-Hold the strings directly with no pole. The hand keeps the swing alive, but tempo control is cruder.
+1. Table edge rig: two rulers taped flat on a table, 10 cm past the edge, laptop on a chair 80 cm in front (rig page, option C). Long strings, so no retune needed.
+2. Hold the strings by hand with no rig.
+3. Keys and simulated pendulums.
 
 ## 4. Technical shape
 
@@ -93,7 +94,7 @@ The input bus is the key seam. The game only ever sees events like `flap(bobId)`
 ### Tracker
 
 - Process a small frame (about 640 wide) at the camera's frame rate.
-- Each weight has a zone of the image and a target colour. Calibration: click on the weight to sample its colour.
+- Each weight has a target colour. Calibration: click the left weight in the left half of the preview and the right weight in the right half. (Built Sat night: two colours, whole frame, no zones.)
 - Per frame, in each zone, find pixels close to the target colour (compare hue and saturation, not brightness) and take their centre. Too few matching pixels means the weight is hidden or held, and it sends nothing.
 - A flap is the weight crossing its centre line in either direction. Find the centre line automatically as the midpoint of recent swings, so a nudged camera or chair does not break it.
 - Use a small dead band around the line and a minimum gap between flaps (about 150 ms) so jitter cannot double count.
@@ -101,7 +102,7 @@ The input bus is the key seam. The game only ever sees events like `flap(bobId)`
 - Also report, per weight: swing period, swing size, time of last crossing, and height in the image (which shows the string length). The sync meter uses these.
 - Mirror the image like a selfie view, so the player's left weight is on the left and drives the left wing.
 - Calibration screen: live preview, click to sample each colour, drag the zones, a tolerance slider, and a readout of flaps counted. Save settings so a page reload keeps them.
-- The background is the player's legs and the hall, so the tracker must ignore everything that is not the target colour.
+- The background is the player's body and the hall, so the tracker must ignore everything that is not the target colour.
 
 ### Input sources
 
@@ -122,6 +123,21 @@ Bob flies to the right at constant speed through gaps. Distance is the score.
 - Bob's bobbing between flaps is no more than about 10 percent of screen height.
 - Gaps are generous at first (about 40 percent of screen height) and narrow slowly with distance.
 - Model: gravity pulls down, each wing flap adds an upward kick, and air drag stops the speed running away. Keep gravity, kick and drag in one config file.
+
+### Retune for the tabletop rig (do this first on Sunday, once the camera test passes)
+
+The game is tuned for 12 to 50 cm strings and a hover of 2 flaps per second. The tabletop rig uses 6 to 18 cm and hovers at 3.
+
+- `src/input/sim.ts`: `MIN_LENGTH_CM` 6, `MAX_LENGTH_CM` 18. `src/main.ts` `fresh()`: reset length 11.
+- `src/game/config.ts`: `kick` about 0.53, so gravity divided by kick is 3. Scale `slideKick` down by about two thirds to match.
+- Then fly it on the simulated pendulums (P) and re-run the steering test before touching anything else.
+
+### What sync means in the game (built Sat night)
+
+- `WingsGame.sync` runs from 1 (together) to 0 (apart). It needs matched tempos and flaps that land at the same moment. It is drawn, heard and reported only. Flight rules do not read it.
+- Steering is unchanged: the tempo difference slides Bob sideways.
+- On screen: a sync bar and a large IN SYNC or OUT OF SYNC label under the score, and the share of the flight spent in sync on the result card.
+- In sound: two steady tones that are one note in sync and beat against each other out of sync.
 
 ### Modes, in build order
 
@@ -169,13 +185,15 @@ The rig is built on Sunday, so the order is: all software on Saturday, the rig a
 | --- | --- |
 | Done, Sat 14:35 | Solo playable on the space bar and the simulated pendulum. Tracker counts crossings on a synthetic picture. Private repo |
 | Done, Sat 16:40 | Wings prototype on keys and two simulated pendulums, drawn as a blueprint flight |
-| Sat evening, no rig needed | Wings steering test passed or hoops retuned. Tracker follows two weights (two colours, two zones) on the synthetic picture. Calibration for both colours. Leaderboard. Sounds. **Tracker tried on any bright object swung by hand in front of the camera**, which needs no rig and removes the biggest unknown |
+| Done, Sat 23:45 | Tracker follows two weights by colour on the synthetic picture, with calibration for both. Sounds. Timing aware sync, sync bar, live weight panels, sync share on the result card. Two easy hoops at the start. Wings is the default. Wing colours match the weights |
+| Still to do, no rig needed | **Camera view test with any bright object** (section 3). Wings steering test by a teammate. Leaderboard (stretch) |
+| Sun, first job with the rig | Retune for short strings (section 5), then re-run the steering test |
 | Sun 10:00 to 11:00 | Rig built at the venue. Tracker calibrated on the real weights. Solo and Wings flown on them |
 | Sun 11:00 | Decision point: if the real weights cannot fly Bob, demo on keys and simulated pendulums with the rig shown, or switch to Desync |
 | Sun 11:00 to 12:30 | Flight tuning by playtesting, fixes only. Feature freeze 12:30 |
 | Sun 12:30 to 14:00 | /hack-demo: demo script, submission text, AI usage statement. Record a backup screen video. Submitted by 14:00 (deadline is 14:30) |
 
-Bring on Sunday: pole or two rulers, two binder clips or keyrings, string, two weights, two bright tapes or papers in different colours, sticky tape, two pens for handles.
+Bring on Sunday: two full 2 litre bottles, a flat stick about 50 cm long (or two 30 cm rulers), two binder clips plus spares, waxed dental floss, 30 2p coins, green and hot pink tape plus blue as a spare, strong tape, two pens.
 
 ## 8. Who does what (suggested)
 
@@ -209,7 +227,7 @@ Online play, accounts, mobile layout, a trained vision model, test suites, more 
 
 ## 12. Still open
 
-1. Is there a pole, or do we use a ruler on each chair?
-2. Which two wrap colours?
+1. Does the laptop camera see the weights on the tabletop rig? (section 3)
+2. Does a short pendulum swing long enough? (section 3)
 3. Does the suggested split match the team?
 4. Is the notebook and blueprint look right?

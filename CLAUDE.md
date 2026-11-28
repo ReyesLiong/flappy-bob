@@ -46,14 +46,17 @@ Judges look for projects that are clever, surprising and delightful, not for eff
 - Three looks, cycled on the title with N and saved in localStorage. Pixel is the default. Neon (`src/ui/renderNeon.ts`) restyles Wings and the title, and Solo keeps the notebook look. Pixel (`src/ui/renderPixel.ts`) restyles the title, Wings and Solo: it draws into a 240 pixel tall buffer, scales it up without smoothing, and has its own 5 by 7 bitmap font. Its title and Solo are a flat side view arcade style (spires skyline, grass and soil strip, pill buttons, Bob as a pixel sprite that noses up on a flap and dives as he falls, a sliding result card). Solo draws the world at 0.84 of the buffer height so the ground strip fits under the floor; game rules are unchanged. The neon renderer only watches the game state, so game rules never depend on the look. Keep the classic renderers working when changing neon.
 - `src/input/bus.ts` is the seam. Sources (keyboard, two `SimPendulum`s, `Tracker`) call `bus.flap(wing, source)`. `src/main.ts` routes flaps to the current mode and owns the screens.
 - Tuning is all in `src/game/config.ts`: `config` for flight and the Solo course, `wingsConfig` for sideways motion and hoops. Hover tempo is gravity divided by kick.
-- The tracker works on a mirrored 640 by 360 frame and follows one weight (the left wing). `SyntheticCamera` (key V on the camera screen) is a fake picture for testing without a camera.
-- `game`, `wings`, `bus`, `simL`, `simR`, `tracker`, `config` and `wingsConfig` are on `window` for tuning in the console.
+- The tracker works on a mirrored 640 by 360 frame and follows two weights by colour: slot 0 is the left wing (green), slot 1 the right wing (pink). A click in the left half of the camera check samples the left weight, the right half the right weight. In Solo only the left weight flies Bob. `SyntheticCamera` (key V on the camera screen) is a fake picture with both weights, for testing without a camera.
+- `WingsGame.sync` (1 together, 0 apart) needs matched tempos and flaps that land together. Renderers and sound read it, flight rules do not. `src/audio/sound.ts` synthesises all sound (no assets), M mutes.
+- Wings is the default mode. The pixel Wings HUD has a weight panel in each top corner, and a sync bar and label under the score.
+- The game is still tuned for 12 to 50 cm strings. The tabletop rig uses 6 to 18 cm: see the retune note in PLAN.md section 5.
+- `game`, `wings`, `bus`, `simL`, `simR`, `tracker`, `sound`, `config` and `wingsConfig` are on `window` for tuning in the console.
 - Keys are listed in README.md.
 
 ## Team and kit
 
 - Team of 3: two engineers (Part IA) and one natural scientist.
-- Kit: laptops, string, ordinary weights wrapped in bright tape, chairs, a pole. No electronics.
+- Kit: laptops, two 2 litre bottles, a flat stick, binder clips, dental floss, coin weights wrapped in green and pink tape. No electronics. The rig is the tabletop goalpost in PLAN.md section 3.
 
 ## Skills
 

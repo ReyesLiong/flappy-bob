@@ -22,13 +22,14 @@ Then open http://localhost:5173 in Chrome. Node version is in `.nvmrc` (`fnm use
 | P | Simulated pendulums on or off |
 | W / S | Pull or let out the left simulated string |
 | Up / Down | Pull or let out the right simulated string |
-| C | Camera check: click the weight to pick its colour, `[` and `]` change the tolerance, V shows a synthetic test picture |
+| C | Camera check: click the left weight in the left half and the right weight in the right half to pick their colours. `[` and `]` change the tolerance, Backspace forgets both colours, V shows a synthetic test picture |
+| M | Mute or unmute the sound |
 | R | Back to the title |
 | D | Debug overlay |
 
-State: Solo is a completed draft (git tag `solo-draft-1` is the fallback). Wings is a prototype on keys and simulated pendulums. The tracker follows one weight. See PLAN.md for what comes next.
+State: Wings is the default mode. The tracker follows two weights by colour (green left, pink right) and has been tested on a synthetic picture, not yet on real weights. Solo is the fallback (git tag `solo-draft-1`). See PLAN.md for the rig and what comes next.
 
-In Wings, each weight is one wing. Both faster climbs. Left faster slides Bob right, right faster slides him left. Fly through the hoops.
+In Wings, each weight is one wing. In sync, Bob flies straight. Out of sync, he veers away from the faster wing. Both faster climbs. Fly through the hoops.
 
 ## Where the idea came from
 
