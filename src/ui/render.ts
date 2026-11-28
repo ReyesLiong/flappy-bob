@@ -308,7 +308,7 @@ export function drawTitle(
 
   centred(ctx, 'SPACE to start', w / 2, h * 0.81, h * 0.06, HAND, ACCENT);
   const input = cameraOn ? 'camera on' : simOn ? 'simulated pendulums on' : 'keyboard';
-  centred(ctx, `look: classic  (N for neon)      input: ${input}`, w / 2, h * 0.875, h * 0.026, MONO);
+  centred(ctx, `look: classic  (N: next look)      input: ${input}`, w / 2, h * 0.875, h * 0.026, MONO);
   centred(
     ctx,
     'P simulated pendulums (W/S pull the left string, arrows up/down the right)   C camera   D debug   R title',

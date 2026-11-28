@@ -8,11 +8,13 @@ import { Tracker } from './tracker/tracker';
 import { drawCalibration, previewPoint } from './ui/calibrate';
 import { drawDebug, drawGame, drawTitle } from './ui/render';
 import { drawTitleNeon, drawWingsNeon } from './ui/renderNeon';
+import { drawSoloPixel, drawTitlePixel, drawWingsPixel } from './ui/renderPixel';
 import { drawWings } from './ui/renderWings';
 
 type Screen = 'title' | 'play' | 'calibrate';
 type Mode = 'solo' | 'wings';
-type Look = 'classic' | 'neon';
+type Look = 'classic' | 'neon' | 'pixel';
+const LOOKS: Look[] = ['classic', 'neon', 'pixel'];
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
@@ -27,8 +29,10 @@ attachKeyboard(bus);
 
 let screen: Screen = 'title';
 let mode: Mode = localStorage.getItem('flappybob.mode') === 'wings' ? 'wings' : 'solo';
-// The look is separate from the mode. Neon restyles Wings and the title. Solo keeps the notebook.
-let look: Look = localStorage.getItem('flappybob.look') === 'neon' ? 'neon' : 'classic';
+// The look is separate from the mode. Neon restyles Wings and the title (Solo keeps the notebook).
+// Pixel restyles everything.
+const savedLook = localStorage.getItem('flappybob.look') as Look | null;
+let look: Look = savedLook && LOOKS.includes(savedLook) ? savedLook : 'classic';
 let debug = false;
 let simOn = false;
 let bestSolo = Number(localStorage.getItem('flappybob.best') ?? 0) || 0;
@@ -99,7 +103,7 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'KeyN':
       if (screen === 'title') {
-        look = look === 'neon' ? 'classic' : 'neon';
+        look = LOOKS[(LOOKS.indexOf(look) + 1) % LOOKS.length];
         localStorage.setItem('flappybob.look', look);
       }
       break;
@@ -185,7 +189,8 @@ function frame(now: number) {
       bestSolo = game.metres;
       localStorage.setItem('flappybob.best', bestSolo.toFixed(2));
     }
-    drawGame(ctx, cssW, cssH, game, bus, bestSolo);
+    if (look === 'pixel') drawSoloPixel(ctx, cssW, cssH, game, bus, bestSolo);
+    else drawGame(ctx, cssW, cssH, game, bus, bestSolo);
   } else if (screen === 'play') {
     const wasFlying = wings.phase === 'flying';
     wings.update(dt);
@@ -193,13 +198,15 @@ function frame(now: number) {
       bestWings = wings.threaded;
       localStorage.setItem('flappybob.best.wings', String(bestWings));
     }
-    if (look === 'neon') drawWingsNeon(ctx, cssW, cssH, wings, bus, bestWings);
+    if (look === 'pixel') drawWingsPixel(ctx, cssW, cssH, wings, bus, bestWings);
+    else if (look === 'neon') drawWingsNeon(ctx, cssW, cssH, wings, bus, bestWings);
     else drawWings(ctx, cssW, cssH, wings, bus, bestWings);
   } else if (screen === 'calibrate') {
     const truth = tracker.status === 'synthetic' ? tracker.synth.model.crossings : null;
     drawCalibration(ctx, cssW, cssH, tracker, truth);
   } else {
-    if (look === 'neon') drawTitleNeon(ctx, cssW, cssH, clock, mode, simOn, tracker.running);
+    if (look === 'pixel') drawTitlePixel(ctx, cssW, cssH, clock, mode, simOn, tracker.running);
+    else if (look === 'neon') drawTitleNeon(ctx, cssW, cssH, clock, mode, simOn, tracker.running);
     else drawTitle(ctx, cssW, cssH, clock, mode, simOn, tracker.running);
   }
 

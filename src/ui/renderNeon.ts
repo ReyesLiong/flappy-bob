@@ -677,7 +677,7 @@ export function drawTitleNeon(
   neonText(ctx, 'SPACE TO START', cx, h * 0.81, h * 0.055, '#ffffff');
   ctx.globalAlpha = 1;
   const input = cameraOn ? 'camera on' : simOn ? 'simulated pendulums on' : 'keyboard';
-  neonText(ctx, `look: NEON  (N for classic)      input: ${input}`, cx, h * 0.875, h * 0.025, main, 'center', MONO);
+  neonText(ctx, `look: NEON  (N: next look)      input: ${input}`, cx, h * 0.875, h * 0.025, main, 'center', MONO);
   neonText(
     ctx,
     'P simulated pendulums (W/S pull the left string, arrows up/down the right)   C camera   D debug   R title',
