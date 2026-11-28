@@ -1,14 +1,17 @@
 import { PendulumModel } from '../input/sim';
 
+const COLOURS = ['#2fd65a', '#ff3fa4']; // left weight green, right weight pink
+
 /**
- * A fake camera picture: a pink weight swinging in front of legs and clutter.
+ * A fake camera picture: a green and a pink weight swinging in front of legs and clutter.
  * It lets the tracker be tested end to end with no camera and no rig.
  */
 export class SyntheticCamera {
-  model = new PendulumModel();
+  models: [PendulumModel, PendulumModel] = [new PendulumModel(), new PendulumModel()];
 
-  update(dt: number, pull: number) {
-    this.model.step(dt, pull);
+  update(dt: number, pullLeft: number, pullRight: number) {
+    this.models[0].step(dt, pullLeft);
+    this.models[1].step(dt, pullRight);
   }
 
   draw(ctx: CanvasRenderingContext2D, W: number, H: number) {
@@ -24,24 +27,27 @@ export class SyntheticCamera {
     ctx.fillRect(W * 0.33, 0, W * 0.32, H * 0.12);
     ctx.fillStyle = '#e08a2e';
     ctx.fillRect(W * 0.05, H * 0.55, W * 0.12, H * 0.25);
-    // Pole, string and weight.
-    const px = W / 2;
+    // Pole, strings and weights.
     const py = 24;
     ctx.fillStyle = '#c9b48a';
     ctx.fillRect(0, py - 5, W, 10);
-    const len = this.model.lengthCm * 5;
-    const dx = 50 * this.model.swing + (Math.random() - 0.5);
-    const bx = px + dx;
-    const by = py + Math.sqrt(Math.max(1, len * len - dx * dx));
-    ctx.strokeStyle = '#e8e8e8';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(px, py);
-    ctx.lineTo(bx, by);
-    ctx.stroke();
-    ctx.fillStyle = '#ff3fa4';
-    ctx.beginPath();
-    ctx.arc(bx, by, 17, 0, Math.PI * 2);
-    ctx.fill();
+    for (const i of [0, 1] as const) {
+      const m = this.models[i];
+      const px = W * (i === 0 ? 0.3 : 0.7);
+      const len = m.lengthCm * 5;
+      const dx = 50 * m.swing + (Math.random() - 0.5);
+      const bx = px + dx;
+      const by = py + Math.sqrt(Math.max(1, len * len - dx * dx));
+      ctx.strokeStyle = '#e8e8e8';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+      ctx.fillStyle = COLOURS[i];
+      ctx.beginPath();
+      ctx.arc(bx, by, 17, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 }

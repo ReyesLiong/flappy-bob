@@ -24,7 +24,7 @@ const game = new Game(); // Solo: side view, one weight
 const wings = new WingsGame(); // Wings: view from behind, two weights
 const simL = new SimPendulum(bus, 0, 'left');
 const simR = new SimPendulum(bus, 1, 'right');
-const tracker = new Tracker(bus, 0, 'left');
+const tracker = new Tracker(bus);
 attachKeyboard(bus);
 
 let screen: Screen = 'title';
@@ -48,6 +48,8 @@ bus.onFlap((e) => {
     return;
   }
   if (screen !== 'play') return;
+  // Solo flies on one weight. If both colours are set, the left weight is the one.
+  if (mode === 'solo' && e.source === 'tracker' && e.wing === 'right' && tracker.settings[0].target) return;
   const g = current();
   if (g.phase === 'crashed') {
     // Only a key restarts, so a still swinging weight cannot skip the result.
@@ -130,6 +132,9 @@ window.addEventListener('keydown', (e) => {
     case 'KeyV':
       if (screen === 'calibrate') tracker.toggleSynthetic();
       break;
+    case 'Backspace':
+      if (screen === 'calibrate') tracker.clearTargets();
+      break;
     case 'BracketLeft':
       tracker.adjustTolerance(-2);
       break;
@@ -180,7 +185,7 @@ function frame(now: number) {
   } else {
     simL.update(dt, pullAny);
   }
-  tracker.update(now, dt, pullAny);
+  tracker.update(now, dt, pullL, pullR);
 
   if (screen === 'play' && mode === 'solo') {
     const wasFlying = game.phase === 'flying';
@@ -202,7 +207,8 @@ function frame(now: number) {
     else if (look === 'neon') drawWingsNeon(ctx, cssW, cssH, wings, bus, bestWings);
     else drawWings(ctx, cssW, cssH, wings, bus, bestWings);
   } else if (screen === 'calibrate') {
-    const truth = tracker.status === 'synthetic' ? tracker.synth.model.crossings : null;
+    const truth: [number, number] | null =
+      tracker.status === 'synthetic' ? [tracker.synth.models[0].crossings, tracker.synth.models[1].crossings] : null;
     drawCalibration(ctx, cssW, cssH, tracker, truth);
   } else {
     if (look === 'pixel') drawTitlePixel(ctx, cssW, cssH, clock, mode, simOn, tracker.running);
@@ -230,7 +236,7 @@ function frame(now: number) {
       `gravity ${config.gravity}  kick ${config.kick}  drag ${config.drag}`,
       bobLine(0),
       bobLine(1),
-      `sim ${simOn ? `${simL.model.lengthCm.toFixed(1)} / ${simR.model.lengthCm.toFixed(1)} cm` : 'off'}   tracker ${tracker.status} ${tracker.swing.flaps}`,
+      `sim ${simOn ? `${simL.model.lengthCm.toFixed(1)} / ${simR.model.lengthCm.toFixed(1)} cm` : 'off'}   tracker ${tracker.status} ${tracker.swings[0].flaps}/${tracker.swings[1].flaps}`,
     ]);
   }
   requestAnimationFrame(frame);
