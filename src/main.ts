@@ -28,7 +28,8 @@ const tracker = new Tracker(bus);
 attachKeyboard(bus);
 
 let screen: Screen = 'title';
-let mode: Mode = localStorage.getItem('flappybob.mode') === 'wings' ? 'wings' : 'solo';
+// Wings is the hero mode and the default. Solo is the fallback on key 1.
+let mode: Mode = localStorage.getItem('flappybob.mode') === 'solo' ? 'solo' : 'wings';
 // The look is separate from the mode. Neon restyles Wings and the title (Solo keeps the notebook).
 // Pixel restyles everything.
 const savedLook = localStorage.getItem('flappybob.look') as Look | null;
@@ -170,7 +171,10 @@ let fps = 60;
 let clock = 0;
 
 function frame(now: number) {
-  const dt = Math.min(0.05, (now - last) / 1000);
+  // Ask for the next frame first, so one bad frame can never freeze the game.
+  requestAnimationFrame(frame);
+  // The first frame's timestamp can be a little earlier than `last`: never step backwards.
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
   last = now;
   clock += dt;
   if (dt > 0) fps = fps * 0.95 + (1 / dt) * 0.05;
@@ -239,7 +243,6 @@ function frame(now: number) {
       `sim ${simOn ? `${simL.model.lengthCm.toFixed(1)} / ${simR.model.lengthCm.toFixed(1)} cm` : 'off'}   tracker ${tracker.status} ${tracker.swings[0].flaps}/${tracker.swings[1].flaps}`,
     ]);
   }
-  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
