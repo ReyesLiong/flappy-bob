@@ -1,27 +1,37 @@
-import { config } from './game/config';
+import { config, wingsConfig } from './game/config';
 import { Game } from './game/game';
+import { WingsGame } from './game/wings';
 import { InputBus } from './input/bus';
 import { attachKeyboard } from './input/keyboard';
 import { SimPendulum } from './input/sim';
 import { Tracker } from './tracker/tracker';
 import { drawCalibration, previewPoint } from './ui/calibrate';
 import { drawDebug, drawGame, drawTitle } from './ui/render';
+import { drawWings } from './ui/renderWings';
 
 type Screen = 'title' | 'play' | 'calibrate';
+type Mode = 'solo' | 'wings';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
 
 const bus = new InputBus();
-const game = new Game();
-const sim = new SimPendulum(bus, 0, 'left');
+const game = new Game(); // Solo: side view, one weight
+const wings = new WingsGame(); // Wings: view from behind, two weights
+const simL = new SimPendulum(bus, 0, 'left');
+const simR = new SimPendulum(bus, 1, 'right');
 const tracker = new Tracker(bus, 0, 'left');
 attachKeyboard(bus);
 
 let screen: Screen = 'title';
+let mode: Mode = localStorage.getItem('flappybob.mode') === 'wings' ? 'wings' : 'solo';
 let debug = false;
-let best = Number(localStorage.getItem('flappybob.best') ?? 0) || 0;
+let simOn = false;
+let bestSolo = Number(localStorage.getItem('flappybob.best') ?? 0) || 0;
+let bestWings = Number(localStorage.getItem('flappybob.best.wings') ?? 0) || 0;
 const held = new Set<string>();
+
+const current = () => (mode === 'solo' ? game : wings);
 
 // Every input source arrives here as a flap.
 bus.onFlap((e) => {
@@ -30,17 +40,41 @@ bus.onFlap((e) => {
     return;
   }
   if (screen !== 'play') return;
-  if (game.phase === 'crashed') {
+  const g = current();
+  if (g.phase === 'crashed') {
     // Only a key restarts, so a still swinging weight cannot skip the result.
-    if (e.source === 'keyboard' && e.wing === 'both' && game.crashedFor > 0.6) game.reset();
+    if (e.source === 'keyboard' && e.wing === 'both' && g.crashedFor > 0.6) fresh();
     return;
   }
-  game.flap(e.wing);
+  g.flap(e.wing);
 });
 
 function startPlay() {
-  game.reset();
+  fresh();
   screen = 'play';
+}
+
+/** New attempt: reset the game and put the simulated strings back to the hover length, in step. */
+function fresh() {
+  current().reset();
+  for (const s of [simL, simR]) {
+    s.model.lengthCm = 25;
+    s.model.phase = 0;
+  }
+}
+
+function setMode(m: Mode) {
+  mode = m;
+  localStorage.setItem('flappybob.mode', m);
+  applySim();
+}
+
+/** Solo uses one simulated pendulum, Wings uses two. */
+function applySim() {
+  simL.enabled = simOn;
+  simR.enabled = simOn && mode === 'wings';
+  if (!simL.enabled && bus.bobs[0].source === 'sim') bus.bobs[0].active = false;
+  if (!simR.enabled && bus.bobs[1].source === 'sim') bus.bobs[1].active = false;
 }
 
 window.addEventListener('keydown', (e) => {
@@ -49,15 +83,21 @@ window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   switch (e.code) {
     case 'KeyR':
-      game.reset();
+      current().reset();
       screen = 'title';
       break;
     case 'KeyD':
       debug = !debug;
       break;
-    case 'KeyS':
-      sim.enabled = !sim.enabled;
-      if (!sim.enabled && bus.bobs[0].source === 'sim') bus.bobs[0].active = false;
+    case 'KeyP':
+      simOn = !simOn;
+      applySim();
+      break;
+    case 'Digit1':
+      if (screen === 'title') setMode('solo');
+      break;
+    case 'Digit2':
+      if (screen === 'title') setMode('wings');
       break;
     case 'KeyC':
       if (screen === 'calibrate') screen = 'title';
@@ -71,7 +111,7 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'Enter':
       if (screen === 'title') startPlay();
-      else if (screen === 'play' && game.phase === 'crashed') game.reset();
+      else if (screen === 'play' && current().phase === 'crashed') fresh();
       break;
     case 'KeyV':
       if (screen === 'calibrate') tracker.toggleSynthetic();
@@ -115,35 +155,63 @@ function frame(now: number) {
   last = now;
   clock += dt;
   if (dt > 0) fps = fps * 0.95 + (1 / dt) * 0.05;
-  const pull = (held.has('ArrowUp') ? 1 : 0) - (held.has('ArrowDown') ? 1 : 0);
 
-  sim.update(dt, pull);
-  tracker.update(now, dt, pull);
+  // Simulated strings: W/S pull or let out the left one, arrows the right one.
+  const pullL = (held.has('KeyW') ? 1 : 0) - (held.has('KeyS') ? 1 : 0);
+  const pullR = (held.has('ArrowUp') ? 1 : 0) - (held.has('ArrowDown') ? 1 : 0);
+  const pullAny = Math.max(-1, Math.min(1, pullL + pullR));
+  if (mode === 'wings') {
+    simL.update(dt, pullL);
+    simR.update(dt, pullR);
+  } else {
+    simL.update(dt, pullAny);
+  }
+  tracker.update(now, dt, pullAny);
 
-  if (screen === 'play') {
+  if (screen === 'play' && mode === 'solo') {
     const wasFlying = game.phase === 'flying';
     game.update(dt);
-    if (wasFlying && game.phase === 'crashed' && game.metres > best) {
-      best = game.metres;
-      localStorage.setItem('flappybob.best', best.toFixed(2));
+    if (wasFlying && game.phase === 'crashed' && game.metres > bestSolo) {
+      bestSolo = game.metres;
+      localStorage.setItem('flappybob.best', bestSolo.toFixed(2));
     }
-    drawGame(ctx, cssW, cssH, game, bus, best);
+    drawGame(ctx, cssW, cssH, game, bus, bestSolo);
+  } else if (screen === 'play') {
+    const wasFlying = wings.phase === 'flying';
+    wings.update(dt);
+    if (wasFlying && wings.phase === 'crashed' && wings.threaded > bestWings) {
+      bestWings = wings.threaded;
+      localStorage.setItem('flappybob.best.wings', String(bestWings));
+    }
+    drawWings(ctx, cssW, cssH, wings, bus, bestWings);
   } else if (screen === 'calibrate') {
     const truth = tracker.status === 'synthetic' ? tracker.synth.model.crossings : null;
     drawCalibration(ctx, cssW, cssH, tracker, truth);
   } else {
-    drawTitle(ctx, cssW, cssH, clock, sim.enabled, tracker.running);
+    drawTitle(ctx, cssW, cssH, clock, mode, simOn, tracker.running);
   }
 
   if (debug) {
-    const b = bus.bobs[0];
+    const b = bus.bobs;
+    const bobLine = (i: 0 | 1) =>
+      `bob${i} ${b[i].active ? b[i].source : 'idle'}  swing ${b[i].swing.toFixed(2)}  ${b[i].flapsPerSec.toFixed(2)}/s`;
+    const state =
+      mode === 'solo'
+        ? [
+            `y ${game.y.toFixed(3)}   vy ${game.vy.toFixed(3)}   flaps ${game.flaps}`,
+            `tempo ${game.tempo.toFixed(2)}   hover ${(config.gravity / config.kick).toFixed(2)} flaps/s`,
+          ]
+        : [
+            `x ${wings.x.toFixed(3)}  y ${wings.y.toFixed(3)}  vx ${wings.vx.toFixed(2)}  vy ${wings.vy.toFixed(2)}`,
+            `tempo L ${wings.tempo[0].toFixed(2)}  R ${wings.tempo[1].toFixed(2)}  diff ${wings.tempoDiff.toFixed(2)}`,
+          ];
     drawDebug(ctx, cssH, [
-      `fps ${fps.toFixed(0)}   screen ${screen}   phase ${game.phase}`,
-      `y ${game.y.toFixed(3)}   vy ${game.vy.toFixed(3)}   flaps ${game.flaps}`,
-      `tempo ${game.tempo.toFixed(2)}   hover ${(config.gravity / config.kick).toFixed(2)} flaps/s`,
+      `fps ${fps.toFixed(0)}   ${mode}   screen ${screen}   phase ${current().phase}`,
+      ...state,
       `gravity ${config.gravity}  kick ${config.kick}  drag ${config.drag}`,
-      `bob0 ${b.active ? b.source : 'idle'}  swing ${b.swing.toFixed(2)}  ${b.flapsPerSec.toFixed(2)}/s`,
-      `sim ${sim.enabled ? `${sim.model.lengthCm.toFixed(1)} cm` : 'off'}   tracker ${tracker.status} ${tracker.swing.flaps}`,
+      bobLine(0),
+      bobLine(1),
+      `sim ${simOn ? `${simL.model.lengthCm.toFixed(1)} / ${simR.model.lengthCm.toFixed(1)} cm` : 'off'}   tracker ${tracker.status} ${tracker.swing.flaps}`,
     ]);
   }
   requestAnimationFrame(frame);
@@ -154,4 +222,4 @@ requestAnimationFrame(frame);
 if (Tracker.wantsCamera()) void tracker.startCamera();
 
 // Handy in the console while tuning.
-Object.assign(window, { game, bus, sim, tracker, config });
+Object.assign(window, { game, wings, bus, simL, simR, tracker, config, wingsConfig });

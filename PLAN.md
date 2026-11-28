@@ -1,7 +1,7 @@
 # Flappy Bob: build plan
 
-Status: milestone 1 built (Sat 28 Nov, 14:32). Solo flies on the keyboard and the simulated pendulum. The tracker counts crossings on a synthetic test picture but has not yet been tried on a real weight.
-Next: milestone 2. Try the tracker on a real weight first, since that is the likeliest thing to fail.
+Status (Sat 28 Nov, 15:05): Solo is a completed draft and the fallback (git tag `solo-draft-1`). Wings is a keys-only prototype with a view from behind, waiting on the team's steering test (section 5). The tracker counts crossings on a synthetic test picture but has not yet been tried on a real weight.
+Next: run the Wings steering test, and try the tracker on a real weight, since that is the likeliest thing to fail.
 
 ## 1. What it is
 
@@ -109,7 +109,7 @@ The input bus is the key seam. The game only ever sees events like `flap(bobId)`
 | --- | --- |
 | Tracker | The real thing |
 | Keyboard | Space flaps both wings, F is the left wing, J is the right wing. Always active, as the demo fallback |
-| Simulated pendulum | Fake weights with adjustable period and drift, for building and testing without the rig |
+| Simulated pendulum | Fake weights with adjustable string length, for building and testing without the rig. P turns them on. W/S pull or let out the left string, arrow up/down the right |
 
 ## 5. Game design
 
@@ -128,8 +128,20 @@ Bob flies to the right at constant speed through gaps. Distance is the score.
 | Mode | Weights | Rule |
 | --- | --- | --- |
 | Solo | 1 | Each crossing flaps both wings. A complete game on its own |
-| Wings (the hero) | 2, one per hand | The left weight flaps the left wing, the right weight the right wing. Each flap also tips Bob towards the other side. Matched flaps cancel out and Bob stays level with full lift. Mismatched flaps make Bob rock, and a tilted Bob gets less lift |
+| Wings (the hero) | 2, one per hand, or one per player | Seen from behind, flying into the screen through hoops. The left weight flaps the left wing, the right weight the right wing. Each flap lifts, and also shoves Bob towards the other side. Matched tempos cancel and Bob flies straight. A tempo difference slides Bob sideways: left faster slides right. Both faster climbs |
 | Flock (stretch) | 1 per player, up to 4 | Each player flies their own Bob. Everyone must fit through the same gap, so players have to keep their swings matched |
+
+### Wings direction and its test (decided Sat 15:00)
+
+Reyes proposed one wing per pendulum, so two weights give movement in two axes, shown as a 3D style flight. It replaces the earlier rule where a mismatch only cost lift, because that rule could not be seen in a side view and could only be fixed by changing height. Theme reading: in sync flies straight, out of sync veers.
+
+- The view is fake perspective on the same canvas. Bob moves left, right, up and down. Forward motion is automatic.
+- The tempo difference sets a sideways position, not a heading. There is a gentle pull back to the centre.
+- A dashed circle on Bob's plane shows where the next hoop will arrive. A floor shadow shows height.
+- Timing mismatch at equal tempo is only a wobble.
+- Demo it with two players where possible, one string each on the same Bob.
+
+Steering test: with the simulated pendulums (P, then W/S and the arrow keys) or F and J, can a teammate thread five hoops within three tries? If yes, Wings is the hero mode. If no, make the hoops bigger or slower once, and if it still fails fall back to Solo plus two players.
 
 ### Sync meter (Wings and Flock)
 

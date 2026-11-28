@@ -202,7 +202,7 @@ function drawPendulumWidget(ctx: Ctx, x: number, y: number, h: number, bob: BobS
   ctx.fillText(label, x, y + h * 0.262);
 }
 
-function centred(ctx: Ctx, text: string, x: number, y: number, size: number, font = HAND, colour = INK) {
+export function centred(ctx: Ctx, text: string, x: number, y: number, size: number, font = HAND, colour = INK) {
   ctx.font = `${Math.round(size)}px ${font}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -210,7 +210,7 @@ function centred(ctx: Ctx, text: string, x: number, y: number, size: number, fon
   ctx.fillText(text, x, y);
 }
 
-function panel(ctx: Ctx, cx: number, cy: number, pw: number, ph: number, h: number) {
+export function panel(ctx: Ctx, cx: number, cy: number, pw: number, ph: number, h: number) {
   ctx.fillStyle = PAPER;
   ctx.strokeStyle = INK;
   ctx.lineWidth = Math.max(3, h * 0.006);
@@ -269,24 +269,52 @@ export function drawGame(ctx: Ctx, w: number, h: number, game: Game, bus: InputB
   }
 }
 
-export function drawTitle(ctx: Ctx, w: number, h: number, time: number, simOn: boolean, cameraOn: boolean) {
+export function drawTitle(
+  ctx: Ctx,
+  w: number,
+  h: number,
+  time: number,
+  mode: 'solo' | 'wings',
+  simOn: boolean,
+  cameraOn: boolean,
+) {
   drawPaper(ctx, w, h, time * 0.05);
   drawGround(ctx, w, h, time * 0.05);
-  centred(ctx, 'FLAPPY BOB', w / 2, h * 0.2, h * 0.17, HAND);
-  centred(ctx, 'a flying game you play with real pendulums', w / 2, h * 0.33, h * 0.04, MONO);
+  centred(ctx, 'FLAPPY BOB', w / 2, h * 0.17, h * 0.17, HAND);
+  centred(ctx, 'a flying game you play with real pendulums', w / 2, h * 0.295, h * 0.04, MONO);
 
   const flap = (time * 2) % 1;
-  drawBob(ctx, w / 2, h * 0.55 + Math.sin(time * 3) * h * 0.015, h * 0.075, -0.08, 1 - flap, 1 - flap);
+  drawBob(ctx, w / 2, h * 0.47 + Math.sin(time * 3) * h * 0.015, h * 0.065, -0.08, 1 - flap, 1 - flap);
 
-  centred(ctx, 'SPACE to start', w / 2, h * 0.72, h * 0.07, HAND, ACCENT);
-  const input = cameraOn ? 'camera on' : simOn ? 'simulated pendulum on' : 'keyboard';
-  centred(ctx, `mode: solo    input: ${input}`, w / 2, h * 0.81, h * 0.03, MONO);
+  // Mode select
+  const modes = [
+    { id: 'solo', key: '1', name: 'SOLO', line: 'one weight, side view' },
+    { id: 'wings', key: '2', name: 'WINGS', line: 'two weights, one per wing' },
+  ] as const;
+  modes.forEach((m, i) => {
+    const bx = w / 2 + (i === 0 ? -1 : 1) * h * 0.33;
+    const by = h * 0.665;
+    const on = m.id === mode;
+    ctx.fillStyle = on ? '#fbf9f1' : PAPER;
+    ctx.strokeStyle = on ? ACCENT : GRID_MAJOR;
+    ctx.lineWidth = on ? Math.max(4, h * 0.008) : 2;
+    ctx.beginPath();
+    ctx.roundRect(bx - h * 0.3, by - h * 0.065, h * 0.6, h * 0.13, h * 0.02);
+    ctx.fill();
+    ctx.stroke();
+    centred(ctx, `${m.key}  ${m.name}`, bx, by - h * 0.02, h * 0.05, HAND, on ? ACCENT : INK);
+    centred(ctx, m.line, bx, by + h * 0.032, h * 0.025, MONO);
+  });
+
+  centred(ctx, 'SPACE to start', w / 2, h * 0.81, h * 0.06, HAND, ACCENT);
+  const input = cameraOn ? 'camera on' : simOn ? 'simulated pendulums on' : 'keyboard';
+  centred(ctx, `input: ${input}`, w / 2, h * 0.875, h * 0.026, MONO);
   centred(
     ctx,
-    'S simulated pendulum (arrows up/down pull the string)   C camera   D debug   R title',
+    'P simulated pendulums (W/S pull the left string, arrows up/down the right)   C camera   D debug   R title',
     w / 2,
-    h * 0.9,
-    h * 0.024,
+    h * 0.925,
+    h * 0.021,
     MONO,
   );
 }

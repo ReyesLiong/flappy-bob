@@ -24,3 +24,29 @@ export const config = {
 
   metresPerScreen: 1,
 };
+
+// Wings mode: two weights, one per wing, seen from behind. Bob flies into the screen.
+// Each wing flap lifts half as much as a full flap and shoves Bob towards the other side.
+// Matched tempos cancel sideways. A tempo difference holds Bob off centre:
+//   sideways offset settles at slideKick * (left tempo - right tempo) / centre
+export const wingsConfig = {
+  slideKick: 1.0, // sideways speed added by one wing flap
+  dragX: 3,
+  centre: 2.0, // pull back to the middle
+  xMax: 0.7,
+  bobRadius: 0.045,
+
+  cameraBack: 1.2, // how far the camera sits behind Bob, in depth units
+  speed: 2, // depth units per second
+  firstHoop: 9,
+  hoopSpacing: 6, // so a hoop arrives every hoopSpacing / speed seconds
+  far: 16,
+  hoopRadius: 0.2,
+  hoopRadiusMin: 0.13,
+  hoopShrink: 0.005, // per hoop
+  hoopXRange: 0.4,
+  hoopXStep: 0.3,
+  hoopYMin: 0.28,
+  hoopYMax: 0.7,
+  hoopYStep: 0.18,
+};
