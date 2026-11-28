@@ -17,7 +17,6 @@ The earlier project, Desync, is the fallback. It lives in `~/dev/projects/camhac
 
 - Open source code and libraries are fine, but the project must be substantially new.
 - AI tools are allowed without limit, but the submission must describe how AI was used. Keep AI-USAGE.md current: append one line after each meaningful chunk of AI assisted work.
-- Our own character, art, obstacles and name. Do not copy the look, characters or levels of any existing game.
 
 ## Judging
 
