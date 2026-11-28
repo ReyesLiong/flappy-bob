@@ -44,6 +44,7 @@ Judges look for projects that are clever, surprising and delightful, not for eff
 - Run: `pnpm dev`, then http://localhost:5173. Check: `pnpm build` (type check plus bundle).
 - **Fallback draft:** git tag `solo-draft-1` is the completed Solo version. Do not break Solo mode on main either. To run the draft: `git checkout solo-draft-1`, then `pnpm install` and `pnpm dev`.
 - Two modes, chosen on the title with 1 and 2. Solo is `src/game/game.ts` drawn by `src/ui/render.ts` (side view). Wings is `src/game/wings.ts` drawn by `src/ui/renderWings.ts` (view from behind, hoops).
+- Two looks, switched on the title with N and saved in localStorage. Classic is the default. Neon (`src/ui/renderNeon.ts`) restyles Wings and the title only, and Solo always uses the notebook look. The neon renderer only watches the game state, so game rules never depend on the look. Keep the classic renderers working when changing neon.
 - `src/input/bus.ts` is the seam. Sources (keyboard, two `SimPendulum`s, `Tracker`) call `bus.flap(wing, source)`. `src/main.ts` routes flaps to the current mode and owns the screens.
 - Tuning is all in `src/game/config.ts`: `config` for flight and the Solo course, `wingsConfig` for sideways motion and hoops. Hover tempo is gravity divided by kick.
 - The tracker works on a mirrored 640 by 360 frame and follows one weight (the left wing). `SyntheticCamera` (key V on the camera screen) is a fake picture for testing without a camera.

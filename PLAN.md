@@ -157,6 +157,7 @@ Title and mode select, calibration, play (HUD with distance, sync meter, per-wei
 - Obstacles are things that swing or tick: hanging weights, clock pendulums, metronome arms. No pipes.
 - Style: an engineer's notebook or blueprint. Hand-drawn lines, graph paper, one accent colour.
 - Solo is drawn as the notebook (paper, ink). Wings is drawn as the blueprint (blue sheet, white construction lines, orange accent).
+- Neon is an optional second look for Wings and the title (N on the title): a dark sheet, additive light and particles. The left wing is cyan and the right is magenta. A flap puffs that wing's colour. Threading a hoop flashes the ring, sends a shockwave and a wave of light down the tunnel, and shifts the palette. It is a general neon arcade style, not a copy of any one game.
 - Wings borrows the feel of the on-rails ring flight genre: a horizon, ground rushing past, a camera that banks, things streaming by, gates to fly through. It does not copy any one game. The roadside objects are metronomes that tick out of step, and the gates are rings on lab clamp stands.
 - The name nods to a classic, but the character, art, obstacles and levels are our own. Do not copy the look of any existing game.
 

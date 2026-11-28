@@ -7,10 +7,12 @@ import { SimPendulum } from './input/sim';
 import { Tracker } from './tracker/tracker';
 import { drawCalibration, previewPoint } from './ui/calibrate';
 import { drawDebug, drawGame, drawTitle } from './ui/render';
+import { drawTitleNeon, drawWingsNeon } from './ui/renderNeon';
 import { drawWings } from './ui/renderWings';
 
 type Screen = 'title' | 'play' | 'calibrate';
 type Mode = 'solo' | 'wings';
+type Look = 'classic' | 'neon';
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d')!;
@@ -25,6 +27,8 @@ attachKeyboard(bus);
 
 let screen: Screen = 'title';
 let mode: Mode = localStorage.getItem('flappybob.mode') === 'wings' ? 'wings' : 'solo';
+// The look is separate from the mode. Neon restyles Wings and the title. Solo keeps the notebook.
+let look: Look = localStorage.getItem('flappybob.look') === 'neon' ? 'neon' : 'classic';
 let debug = false;
 let simOn = false;
 let bestSolo = Number(localStorage.getItem('flappybob.best') ?? 0) || 0;
@@ -92,6 +96,12 @@ window.addEventListener('keydown', (e) => {
     case 'KeyP':
       simOn = !simOn;
       applySim();
+      break;
+    case 'KeyN':
+      if (screen === 'title') {
+        look = look === 'neon' ? 'classic' : 'neon';
+        localStorage.setItem('flappybob.look', look);
+      }
       break;
     case 'Digit1':
       if (screen === 'title') setMode('solo');
@@ -183,12 +193,14 @@ function frame(now: number) {
       bestWings = wings.threaded;
       localStorage.setItem('flappybob.best.wings', String(bestWings));
     }
-    drawWings(ctx, cssW, cssH, wings, bus, bestWings);
+    if (look === 'neon') drawWingsNeon(ctx, cssW, cssH, wings, bus, bestWings);
+    else drawWings(ctx, cssW, cssH, wings, bus, bestWings);
   } else if (screen === 'calibrate') {
     const truth = tracker.status === 'synthetic' ? tracker.synth.model.crossings : null;
     drawCalibration(ctx, cssW, cssH, tracker, truth);
   } else {
-    drawTitle(ctx, cssW, cssH, clock, mode, simOn, tracker.running);
+    if (look === 'neon') drawTitleNeon(ctx, cssW, cssH, clock, mode, simOn, tracker.running);
+    else drawTitle(ctx, cssW, cssH, clock, mode, simOn, tracker.running);
   }
 
   if (debug) {
@@ -206,7 +218,7 @@ function frame(now: number) {
             `tempo L ${wings.tempo[0].toFixed(2)}  R ${wings.tempo[1].toFixed(2)}  diff ${wings.tempoDiff.toFixed(2)}`,
           ];
     drawDebug(ctx, cssH, [
-      `fps ${fps.toFixed(0)}   ${mode}   screen ${screen}   phase ${current().phase}`,
+      `fps ${fps.toFixed(0)}   ${mode}   ${look}   screen ${screen}   phase ${current().phase}`,
       ...state,
       `gravity ${config.gravity}  kick ${config.kick}  drag ${config.drag}`,
       bobLine(0),
