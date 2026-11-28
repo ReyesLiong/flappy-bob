@@ -3,17 +3,25 @@ import type { Game } from '../game/game';
 import type { Hoop, WingsGame } from '../game/wings';
 import type { InputBus } from '../input/bus';
 
-// The pixel look: a bright daytime arcade style in our own art. Everything is drawn into a
+// The pixel look: a flat daytime arcade style in our own art. Everything is drawn into a
 // small buffer (240 pixels tall) and scaled up without smoothing, so it comes out chunky.
-// Gates are brass clock-bezel rings on stands, Bob is the winged weight, the ground is a
-// checker grass field. This file only watches the game. It never changes game state.
+// Flat sky, a pale skyline of college spires, chunky dark outlines, a scrolling grass and soil
+// strip, pill buttons. Gates are brass clock-bezel rings, Solo obstacles are stacked brass
+// masses, Bob is a hand placed pixel sprite of the winged weight.
+// This file only watches the game. It never changes game state.
 
 type B = CanvasRenderingContext2D;
 type Proj = (wx: number, wy: number, d: number) => { x: number; y: number; s: number };
 
 const LH = 240;
 const C = {
-  sky: ['#6fc3ea', '#7fcbed', '#90d3f0', '#a4dcf3', '#bce6f6'],
+  sky: ['#79c9ec', '#79c9ec', '#79c9ec', '#8dd2ef', '#a6dcf2'],
+  skyFlat: '#79c9ec',
+  spire: '#b4e0ee',
+  spireLight: '#cdebf4',
+  soil: '#c99a62',
+  soilDark: '#a97a45',
+  soilLight: '#dcb37c',
   cloud: '#ffffff',
   cloudShade: '#cfeaf7',
   hillFar: '#a9dd92',
@@ -106,7 +114,7 @@ const GLYPHS: Record<string, string> = {
   X: '#...#|#...#|.#.#.|..#..|.#.#.|#...#|#...#',
   Y: '#...#|#...#|.#.#.|..#..|..#..|..#..|..#..',
   Z: '#####|....#|...#.|..#..|.#...|#....|#####',
-  '0': '.###.|#...#|#..##|#.#.#|##..#|#...#|.###.',
+  '0': '.###.|#...#|#...#|#...#|#...#|#...#|.###.',
   '1': '..#..|.##..|..#..|..#..|..#..|..#..|.###.',
   '2': '.###.|#...#|....#|...#.|..#..|.#...|#####',
   '3': '####.|....#|....#|.###.|....#|....#|####.',
@@ -131,14 +139,15 @@ for (const [k, v] of Object.entries(GLYPHS)) ROWS[k] = v.split('|');
 
 const textCache = new Map<string, HTMLCanvasElement>();
 
-function textCanvas(str: string, s: number, fill: string, outline: string | null) {
-  const key = `${str}|${s}|${fill}|${outline}`;
+function textCanvas(str: string, s: number, fill: string, outline: string | null, bold = false) {
+  const key = `${str}|${s}|${fill}|${outline}|${bold}`;
   const hit = textCache.get(key);
   if (hit) return hit;
   if (textCache.size > 400) textCache.clear();
   const up = str.toUpperCase();
   const o = outline ? Math.max(1, Math.floor(s / 2)) : 0;
-  const cw = 6 * s;
+  const extra = bold ? Math.ceil(s / 2) : 0;
+  const cw = 6 * s + extra;
   const c = document.createElement('canvas');
   c.width = Math.max(1, up.length * cw - s + 2 * o);
   c.height = 7 * s + 2 * o;
@@ -150,7 +159,7 @@ function textCanvas(str: string, s: number, fill: string, outline: string | null
       if (!rows) continue;
       for (let r = 0; r < 7; r++) {
         for (let col = 0; col < 5; col++) {
-          if (rows[r][col] === '#') g.fillRect(o + i * cw + col * s + dx, o + r * s + dy, s, s);
+          if (rows[r][col] === '#') g.fillRect(o + i * cw + col * s + dx, o + r * s + dy, s + extra, s);
         }
       }
     }
@@ -172,36 +181,51 @@ function txt(
   fill: string,
   outline: string | null = C.ink,
   align: 'left' | 'center' | 'right' = 'center',
+  bold = false,
 ) {
-  const c = textCanvas(str, s, fill, outline);
+  const c = textCanvas(str, s, fill, outline, bold);
   const dx = align === 'center' ? x - c.width / 2 : align === 'right' ? x - c.width : x;
   b.drawImage(c, Math.round(dx), Math.round(y - c.height / 2));
+}
+
+/** A rectangle with its corners cut by c pixels, the pixel art way of rounding. */
+function roundRect(x: number, y: number, w: number, h: number, c: number, colour: string) {
+  b.fillStyle = colour;
+  b.fillRect(x + c, y, w - 2 * c, h);
+  b.fillRect(x, y + c, w, h - 2 * c);
+  if (c > 1) {
+    b.fillRect(x + 1, y + 1, w - 2, h - 2);
+  }
 }
 
 function panel(x: number, y: number, w: number, h: number) {
   x = Math.round(x);
   y = Math.round(y);
-  b.fillStyle = C.ink;
-  b.fillRect(x - 1, y - 1, w + 2, h + 2);
-  b.fillStyle = C.panelEdge;
-  b.fillRect(x, y, w, h);
-  b.fillStyle = C.cream;
-  b.fillRect(x + 2, y + 2, w - 4, h - 4);
+  w = Math.round(w);
+  h = Math.round(h);
+  roundRect(x - 1, y + 1, w + 2, h + 2, 2, 'rgba(43, 29, 20, 0.35)');
+  roundRect(x - 1, y - 1, w + 2, h + 2, 2, C.ink);
+  roundRect(x, y, w, h, 2, C.panelEdge);
+  roundRect(x + 2, y + 2, w - 4, h - 4, 1, C.cream);
   b.fillStyle = C.creamDark;
-  b.fillRect(x + 2, y + h - 4, w - 4, 2);
+  b.fillRect(x + 3, y + h - 4, w - 6, 2);
 }
 
+/** A chunky pill button: light top, slightly darker lower half, a lip underneath. */
 function button(x: number, y: number, w: number, h: number, on: boolean) {
   x = Math.round(x);
   y = Math.round(y);
-  b.fillStyle = C.ink;
-  b.fillRect(x - 1, y - 1, w + 2, h + 2);
-  b.fillStyle = on ? C.title : C.cream;
-  b.fillRect(x, y, w, h);
-  b.fillStyle = on ? '#fff0a8' : '#fffaf0';
-  b.fillRect(x, y, w, 2);
-  b.fillStyle = on ? '#d9a21c' : C.creamDark;
-  b.fillRect(x, y + h - 3, w, 3);
+  roundRect(x - 1, y + 1, w + 2, h + 3, 3, 'rgba(43, 29, 20, 0.35)');
+  roundRect(x - 1, y - 1, w + 2, h + 2, 3, C.ink);
+  roundRect(x, y, w, h, 2, on ? '#e9a82a' : C.creamDark);
+  roundRect(x, y, w, h - 3, 2, on ? C.title : '#efece4');
+  roundRect(x, y, w, Math.round((h - 3) / 2), 2, on ? '#ffe37a' : '#fbfaf6');
+}
+
+/** Big outlined numbers with a drop shadow, for the score. */
+function bigTxt(str: string, x: number, y: number, s: number, fill: string, align: 'left' | 'center' | 'right' = 'center', bold = false) {
+  txt(str, x, y + Math.max(1, s >> 1), s, C.ink, C.ink, align, bold);
+  txt(str, x, y, s, fill, C.ink, align, bold);
 }
 
 function cloud(x: number, y: number, s: number) {
@@ -216,6 +240,151 @@ function cloud(x: number, y: number, s: number) {
     b.arc(x + s * 1.05, y + dy, s * 0.7, 0, Math.PI * 2);
     b.fill();
     b.fillRect(x - s * 1.7, y + dy, s * 3.4, s * 0.55);
+  }
+}
+
+// ---------- Side view scenery ----------
+
+/** A pale skyline of college spires and pinnacles standing on baseY, scrolling by off pixels. */
+function spires(W: number, baseY: number, off: number, scale = 1) {
+  const span = 260;
+  let x0 = -((off % span) + span) % span;
+  for (; x0 < W; x0 += span) {
+    let x = x0;
+    let i = 0;
+    while (x < x0 + span) {
+      const kind = Math.floor(hash(i + 3) * 5);
+      const w = Math.round((8 + hash(i + 11) * 12) * scale);
+      const h = Math.round((14 + hash(i + 23) * 20) * scale);
+      const left = Math.round(x);
+      const top = Math.round(baseY - h);
+      b.fillStyle = C.spire;
+      b.fillRect(left, top, w, h + 1);
+      if (kind === 0) {
+        // A spire.
+        const sh = Math.round(h * 0.9);
+        b.beginPath();
+        b.moveTo(left + 1, top);
+        b.lineTo(left + w / 2, top - sh);
+        b.lineTo(left + w - 1, top);
+        b.fill();
+      } else if (kind === 1) {
+        // A chapel with four pinnacles.
+        for (const px of [0, w - 2]) {
+          b.fillRect(left + px, top - 7, 2, 7);
+          b.fillRect(left + px, top - 9, 1, 2);
+        }
+        b.fillRect(left + 2, top - 3, w - 4, 3);
+      } else if (kind === 2) {
+        // A gable.
+        b.beginPath();
+        b.moveTo(left, top);
+        b.lineTo(left + w / 2, top - w / 2);
+        b.lineTo(left + w, top);
+        b.fill();
+      } else {
+        // Battlements.
+        for (let k = 0; k < w; k += 3) b.fillRect(left + k, top - 2, 2, 2);
+      }
+      // Lit windows.
+      b.fillStyle = C.spireLight;
+      for (let wy = top + 3; wy < baseY - 2; wy += 5) for (let wx = left + 2; wx < left + w - 2; wx += 3) b.fillRect(wx, wy, 1, 2);
+      x += w + Math.round(hash(i + 37) * 3);
+      i++;
+    }
+  }
+}
+
+/** A puffy cloud bank sitting on the skyline. */
+function cloudBank(W: number, baseY: number, off: number) {
+  for (const [colour, dy] of [
+    ['#d6f0f8', 0],
+    ['#e8f7fb', 3],
+  ] as const) {
+    b.fillStyle = colour;
+    const span = 180;
+    let x0 = -((off % span) + span) % span - 30;
+    for (; x0 < W + 30; x0 += span) {
+      for (let k = 0; k < 7; k++) {
+        const r = 10 + hash(k + 51) * 12;
+        b.beginPath();
+        b.arc(Math.round(x0 + k * 28), Math.round(baseY - r * 0.5 + dy), r, 0, Math.PI * 2);
+        b.fill();
+      }
+    }
+    b.fillRect(0, Math.round(baseY + dy - 2), W, 40);
+  }
+}
+
+/** The ground strip: an ink edge, a checker grass band, a shadow line, then soil with pebbles. */
+function groundStrip(W: number, H: number, floorY: number, scroll: number) {
+  const y0 = Math.round(floorY);
+  b.fillStyle = C.ink;
+  b.fillRect(0, y0, W, 1);
+  b.fillStyle = '#c6ef8e';
+  b.fillRect(0, y0 + 1, W, 1);
+  const tile = 6;
+  const off = ((Math.floor(scroll) % (tile * 2)) + tile * 2) % (tile * 2);
+  for (let row = 0; row < 2; row++) {
+    for (let x = -off; x < W; x += tile) {
+      const k = Math.floor((x + off) / tile) + row;
+      b.fillStyle = k % 2 === 0 ? C.grassA : C.grassB;
+      b.fillRect(x, y0 + 2 + row * 4, tile, 4);
+    }
+  }
+  b.fillStyle = C.edge;
+  b.fillRect(0, y0 + 10, W, 2);
+  b.fillStyle = C.soilLight;
+  b.fillRect(0, y0 + 12, W, 1);
+  b.fillStyle = C.soil;
+  b.fillRect(0, y0 + 13, W, H - y0 - 13);
+  const span = 64;
+  const poff = ((Math.floor(scroll) % span) + span) % span;
+  for (let x = -poff; x < W + span; x += span) {
+    for (let k = 0; k < 6; k++) {
+      const px = Math.round(x + hash(k + 70) * span);
+      const py = Math.round(y0 + 16 + hash(k + 90) * (H - y0 - 20));
+      if (py >= H - 1) continue;
+      b.fillStyle = C.soilDark;
+      b.fillRect(px, py, 2, 1);
+      b.fillStyle = C.soilLight;
+      b.fillRect(px, py - 1, 1, 1);
+    }
+  }
+}
+
+/** The side view backdrop shared by Solo and the title. scroll is in buffer pixels. */
+function sideBackdrop(W: number, floorY: number, scroll: number, t: number) {
+  b.fillStyle = C.skyFlat;
+  b.fillRect(0, 0, W, Math.ceil(floorY));
+  for (let i = 0; i < 5; i++) {
+    const span = W * 1.6;
+    let x = (hash(i + 1) * span - scroll * 0.05 - t * 2) % span;
+    if (x < 0) x += span;
+    cloud(x - W * 0.3, floorY * (0.1 + hash(i + 20) * 0.3), 6 + hash(i + 40) * 6);
+  }
+  const sky = floorY - 34;
+  cloudBank(W, sky, scroll * 0.1);
+  spires(W, floorY - 10, scroll * 0.2);
+  // A hedge of round bushes in front of the skyline.
+  for (let i = 0; i < 14; i++) {
+    const span = W * 1.4;
+    let x = (i * span) / 14 - ((scroll * 0.5) % span);
+    if (x < -40) x += span;
+    const rr = 9 + hash(i + 80) * 9;
+    const y = floorY + rr * 0.25;
+    b.fillStyle = C.edge;
+    b.beginPath();
+    b.arc(x, y, rr + 1, 0, Math.PI * 2);
+    b.fill();
+    b.fillStyle = C.hill;
+    b.beginPath();
+    b.arc(x, y, rr, 0, Math.PI * 2);
+    b.fill();
+    b.fillStyle = C.hillLight;
+    b.beginPath();
+    b.arc(x - rr * 0.3, y - rr * 0.4, rr * 0.3, 0, Math.PI * 2);
+    b.fill();
   }
 }
 
@@ -369,54 +538,103 @@ function bobBehind(x: number, y: number, r: number, roll: number, wl: number, wr
   b.restore();
 }
 
-/** Bob from the side, with an eye. */
-function bobSide(x: number, y: number, r: number, tilt: number, wl: number, wr: number) {
+// ---------- Bob as a pixel sprite (Solo and the title) ----------
+
+// Wing frames, 7 by 5: k ink, w white, s shade. Anchored to the left side of the body.
+const WING_FRAMES = [
+  // up
+  ['kk.....', 'kwkk...', 'kwwwkk.', '.kwwssk', '..kkkk.'],
+  // level
+  ['.......', 'kkkkkk.', 'kwwwwwk', 'kwwsssk', '.kkkkk.'],
+  // down
+  ['.kkkkk.', 'kwwwwwk', 'kwwssk.', 'kwkk...', 'kk.....'],
+];
+const WING_DY = [-3, 0, 1];
+const SPRITE_PAL: Record<string, string> = { k: C.ink, w: C.white, s: '#cdd8e0' };
+const bobSprites: HTMLCanvasElement[] = [];
+
+/** Builds Bob pixel by pixel: hook, round orange weight, big eye, a white wing. */
+function makeBobSprite(frame: number) {
+  const c = document.createElement('canvas');
+  c.width = 26;
+  c.height = 26;
+  const g = c.getContext('2d')!;
+  const cx = 13;
+  const cy = 14;
+  const R = 7.2;
+  const dot = (x: number, y: number, col: string) => {
+    g.fillStyle = col;
+    g.fillRect(x, y, 1, 1);
+  };
+  // Hook ring on top.
+  for (const [x, y] of [
+    [-1, -11], [0, -11], [1, -11], [-2, -10], [2, -10], [-2, -9], [2, -9], [-1, -8], [1, -8], [0, -8],
+  ])
+    dot(cx + x, cy + y, C.ink);
+  dot(cx - 1, cy - 10, C.steel);
+  dot(cx + 1, cy - 10, C.steelDark);
+  // Body.
+  for (let y = 0; y < c.height; y++) {
+    for (let x = 0; x < c.width; x++) {
+      const dx = x + 0.5 - cx;
+      const dy = y + 0.5 - cy;
+      const d = Math.hypot(dx, dy);
+      if (d > R + 0.6) continue;
+      if (d > R - 0.6) dot(x, y, C.ink);
+      else if (dx + dy > R * 0.75) dot(x, y, C.bobDark);
+      else if (Math.hypot(dx + 3.2, dy + 3.2) < 2) dot(x, y, C.bobLight);
+      else dot(x, y, C.bob);
+    }
+  }
+  dot(cx - 4, cy - 4, C.white);
+  dot(cx - 3, cy - 5, C.white);
+  // Neck between hook and body.
+  dot(cx, cy - 7, C.ink);
+  // Eye: white with an ink rim, pupil looking ahead.
+  const ex = cx + 1;
+  const ey = cy - 4;
+  g.fillStyle = C.ink;
+  g.fillRect(ex, ey, 6, 6);
+  g.fillStyle = C.white;
+  g.fillRect(ex + 1, ey + 1, 4, 4);
+  g.fillStyle = C.ink;
+  g.fillRect(ex + 3, ey + 2, 1, 2);
+  // Cheek dash of the brass band.
+  g.fillStyle = C.goldDark;
+  g.fillRect(cx - 2, cy + 4, 7, 1);
+  g.fillStyle = C.gold;
+  g.fillRect(cx - 2, cy + 3, 7, 1);
+  // Wing.
+  const rows = WING_FRAMES[frame];
+  const wx = cx - 9;
+  const wy = cy - 1 + WING_DY[frame];
+  rows.forEach((row, ry) => {
+    for (let rx = 0; rx < row.length; rx++) {
+      const col = SPRITE_PAL[row[rx]];
+      if (col) dot(wx + rx, wy + ry, col);
+    }
+  });
+  return c;
+}
+
+function bobSprite(x: number, y: number, angle: number, frame: number, scale = 1, string = true) {
+  if (!bobSprites.length) for (let f = 0; f < WING_FRAMES.length; f++) bobSprites.push(makeBobSprite(f));
+  const c = bobSprites[frame];
   b.save();
   b.translate(Math.round(x), Math.round(y));
-  b.rotate(tilt);
-  b.lineJoin = 'round';
-  b.lineCap = 'round';
-  b.strokeStyle = C.ink;
-  b.lineWidth = 1;
-  b.beginPath();
-  b.moveTo(0, -r * 1.3);
-  b.bezierCurveTo(-r * 0.9, -r * 2.3, -r * 2.0, -r * 1.5, -r * 3.0, -r * 2.3);
-  b.stroke();
-  const wing = (t: number, fill: string, dx: number, dy: number) => {
-    const angle = 0.7 - 1.4 * Math.sin(Math.PI * t);
-    b.save();
-    b.translate(dx, dy);
-    b.rotate(angle);
-    b.beginPath();
-    b.ellipse(-r * 0.95, 0, r * 1.05, r * 0.42, 0, 0, Math.PI * 2);
-    b.fillStyle = fill;
-    b.fill();
-    b.lineWidth = 1.5;
-    b.strokeStyle = C.ink;
-    b.stroke();
-    b.restore();
-  };
-  wing(wl, '#d6dde3', -r * 0.1, -r * 0.4);
-  b.lineWidth = 1.5;
-  b.beginPath();
-  b.arc(0, -r * 1.12, r * 0.24, 0, Math.PI * 2);
-  b.stroke();
-  bobBody(r);
+  b.rotate(angle);
+  b.scale(scale, scale);
+  // A short string trailing back from the hook.
   b.fillStyle = C.ink;
-  b.beginPath();
-  b.arc(r * 0.42, -r * 0.24, r * 0.34 + 1, 0, Math.PI * 2);
-  b.fill();
-  b.fillStyle = C.white;
-  b.beginPath();
-  b.arc(r * 0.42, -r * 0.24, r * 0.34, 0, Math.PI * 2);
-  b.fill();
-  b.fillStyle = C.ink;
-  b.fillRect(Math.round(r * 0.5), Math.round(-r * 0.32), 2, 2);
-  wing(wr, C.white, -r * 0.2, r * 0.1);
+  if (string) for (let k = 0; k < 6; k++) b.fillRect(-2 - k * 2, -11 - Math.round(Math.sin(k * 0.9) * 1.5) - k, 2, 1);
+  b.drawImage(c, -13, -14);
   b.restore();
 }
 
-// ---------- World seen from behind (Wings and the title) ----------
+/** Wing frame from the flap animation value (1 just flapped, falling to 0). */
+const wingFrame = (w: number) => (w > 0.6 ? 2 : w > 0.25 ? 1 : 0);
+
+// ---------- World seen from behind (Wings) ----------
 
 function world3d(W: number, H: number, proj: Proj, travelled: number, t: number, camX: number) {
   const cx = W / 2;
@@ -435,6 +653,11 @@ function world3d(W: number, H: number, proj: Proj, travelled: number, t: number,
     if (x < 0) x += span;
     cloud(x - W * 0.4, cy - H * (0.07 + hash(i + 20) * 0.3), H * (0.03 + hash(i + 40) * 0.035));
   }
+
+  b.save();
+  b.translate(-W, 0);
+  spires(W * 3, Math.round(cy) + 1, camX * H * 0.15 + t * 1.5, 0.75);
+  b.restore();
 
   b.fillStyle = C.hillFar;
   for (let i = -12; i <= 12; i++) {
@@ -675,7 +898,7 @@ export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bu
   b.restore();
 
   // HUD
-  txt(String(game.threaded), cx, 20, 4, C.white);
+  bigTxt(String(game.threaded), cx, 20, 4, C.white);
   txt(`BEST ${best}   BULLSEYE ${game.bullseyes}`, cx, 40, 1, C.white);
   wfx.drawPop(t);
 
@@ -706,7 +929,7 @@ export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bu
     txt('BOTH FASTER: CLIMB', cx, H - 30, 1, C.panelEdge, null);
     txt('LEFT FASTER: GO RIGHT   RIGHT FASTER: GO LEFT', cx, H - 21, 1, C.panelEdge, null);
   }
-  if (game.phase === 'crashed') drawCrashPanel(W, H, `${game.threaded} HOOP${game.threaded === 1 ? '' : 'S'}`, game.reason, game.threaded >= best && game.threaded > 0, `BEST ${best}`);
+  if (game.phase === 'crashed') drawCrashPanel(W, H, game.crashedFor, `${game.threaded} HOOP${game.threaded === 1 ? '' : 'S'}`, game.reason, game.threaded >= best && game.threaded > 0, `BEST ${best}`);
 
   if (wfx.flash > 0) {
     b.fillStyle = 'rgba(255, 255, 255, 0.85)';
@@ -715,59 +938,106 @@ export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bu
   present(ctx, w, h, wfx.shake);
 }
 
-function drawCrashPanel(W: number, H: number, score: string, reason: string, record: boolean, bestLine: string) {
+/** The result card. It waits a moment after the crash, then slides up with a small overshoot. */
+function drawCrashPanel(W: number, H: number, since: number, score: string, reason: string, record: boolean, bestLine: string) {
+  const delay = 0.3;
+  if (since < delay) return;
+  const k = clamp((since - delay) / 0.35, 0, 1);
+  const ease = 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2);
+  const lift = Math.round((1 - ease) * H);
   const cx = W / 2;
   const pw = 170;
-  const top = H / 2 - 40;
-  panel(cx - pw / 2, top, pw, 100);
-  txt('CRASH', cx, top + 16, 3, C.red);
-  txt(score, cx, top + 39, 2, C.ink, null);
-  txt(reason, cx, top + 54, 1, C.panelEdge, null);
-  txt(record ? 'NEW BEST!' : bestLine, cx, top + 66, 1, record ? C.goldDark : C.ink, null);
-  txt('SPACE: FLY AGAIN   R: TITLE', cx, top + 84, 1, C.ink, null);
+  const top = Math.round(H / 2 - 34) + lift;
+  bigTxt('CRASH!', cx, top - 18, 4, C.bob);
+  panel(cx - pw / 2, top, pw, 66);
+  txt('SCORE', cx - 40, top + 12, 1, C.panelEdge, null);
+  txt(score, cx - 40, top + 28, 2, C.ink, null);
+  txt('BEST', cx + 42, top + 12, 1, C.panelEdge, null);
+  txt(bestLine.replace('BEST ', ''), cx + 42, top + 28, 2, C.ink, null);
+  b.fillStyle = C.creamDark;
+  b.fillRect(Math.round(cx), top + 7, 1, 28);
+  txt(reason, cx, top + 46, 1, C.panelEdge, null);
+  if (record) {
+    // A NEW badge on the corner.
+    const bx = Math.round(cx + pw / 2 - 26);
+    const by = top - 5;
+    roundRect(bx - 1, by - 1, 28, 11, 1, C.ink);
+    roundRect(bx, by, 26, 9, 1, C.red);
+    txt('NEW', bx + 13, by + 5, 1, C.white, null);
+  }
+  if (since > 0.6 && Math.floor(since * 2.5) % 2 === 0) txt('SPACE: FLY AGAIN   R: TITLE', cx, top + 82, 1, C.white);
 }
 
 // ---------- Solo, side view ----------
 
 const sfx = new PixFx();
-const sstate = { lastFlaps: 0, lastPhase: 'ready', passed: new WeakSet<object>() };
+const sstate = { lastFlaps: 0, lastPhase: 'ready', passed: new WeakSet<object>(), lastT: 0, tilt: 0 };
 
 function massStack(x: number, w: number, y0: number, y1: number, fromTop: boolean) {
-  const disc = 10;
+  // Brass discs stacked away from the gap, with a wider hanger plate at the gap end.
+  const disc = 9;
   const left = Math.round(x - w / 2);
   const width = Math.round(w);
-  const n = Math.ceil((y1 - y0) / disc);
-  for (let i = 0; i < n; i++) {
-    const top = Math.round(fromTop ? y1 - (i + 1) * disc : y0 + i * disc);
+  const capH = 9;
+  const capW = width + 6;
+  const capTop = Math.round(fromTop ? y1 - capH : y0);
+  const bodyTop = Math.round(fromTop ? y0 : y0 + capH);
+  const bodyBot = Math.round(fromTop ? y1 - capH : y1);
+  if (bodyBot > bodyTop) {
     b.fillStyle = C.ink;
-    b.fillRect(left, top, width, disc);
-    b.fillStyle = C.gold;
-    b.fillRect(left + 1, top + 1, width - 2, disc - 2);
-    b.fillStyle = C.goldLight;
-    b.fillRect(left + 1, top + 1, width - 2, 1);
-    b.fillRect(left + 2, top + 1, 2, disc - 2);
-    b.fillStyle = C.goldDark;
-    b.fillRect(left + 1, top + disc - 2, width - 2, 1);
-    b.fillRect(left + width - 4, top + 1, 2, disc - 2);
-    if (i === 0) txt('100G', x, top + disc / 2, 1, C.ink, null);
-    else b.fillRect(Math.round(x), top + 2, 1, disc - 4);
+    b.fillRect(left, bodyTop, width, bodyBot - bodyTop);
+    const n = Math.ceil((bodyBot - bodyTop) / disc);
+    for (let i = 0; i < n; i++) {
+      const top = fromTop ? bodyBot - (i + 1) * disc : bodyTop + i * disc;
+      const t0 = Math.max(top, bodyTop);
+      const t1 = Math.min(top + disc, bodyBot);
+      if (t1 - t0 < 2) continue;
+      b.fillStyle = C.gold;
+      b.fillRect(left + 1, t0, width - 2, t1 - t0 - 1);
+      b.fillStyle = C.goldLight;
+      b.fillRect(left + 3, t0, 2, t1 - t0 - 1);
+      b.fillRect(left + 7, t0, 1, t1 - t0 - 1);
+      b.fillStyle = C.goldDark;
+      b.fillRect(left + width - 5, t0, 4, t1 - t0 - 1);
+      b.fillRect(left + 1, t1 - 2, width - 2, 1);
+    }
   }
+  const cl = Math.round(x - capW / 2);
+  b.fillStyle = C.ink;
+  b.fillRect(cl, capTop, capW, capH);
+  b.fillStyle = C.gold;
+  b.fillRect(cl + 1, capTop + 1, capW - 2, capH - 2);
+  b.fillStyle = C.goldLight;
+  b.fillRect(cl + 1, capTop + 1, capW - 2, 1);
+  b.fillRect(cl + 3, capTop + 1, 2, capH - 2);
+  b.fillStyle = C.goldDark;
+  b.fillRect(cl + capW - 5, capTop + 1, 4, capH - 2);
+  b.fillRect(cl + 1, capTop + capH - 2, capW - 2, 1);
+  txt('100G', x, capTop + capH / 2, 1, C.ink, null);
 }
 
 export function drawSoloPixel(ctx: B, w: number, h: number, game: Game, bus: InputBus, best: number) {
   const W = begin(w, h);
   const H = LH;
+  // World scale: the play area sits above the ground strip, so one screen height is S pixels.
+  const S = Math.round(H * 0.84);
   const cx = W / 2;
   const t = game.time;
-  const scroll = game.distance;
-  const floorY = Math.round(config.floor * H);
+  let dt = t - sstate.lastT;
+  if (dt < 0 || dt > 0.5) dt = 0;
+  sstate.lastT = t;
+  const scroll = game.distance * S;
+  const floorY = Math.round(config.floor * S);
   sfx.tick(t);
 
-  const bx = config.bobX * H;
-  const by = game.y * H;
-  const r = config.bobRadius * H;
+  const bx = config.bobX * S;
+  const r = config.bobRadius * S;
+  const by = Math.min(game.y * S, floorY - r + 2);
 
-  if (game.phase === 'ready' && sstate.lastPhase !== 'ready') sfx.bits.length = 0;
+  if (game.phase === 'ready' && sstate.lastPhase !== 'ready') {
+    sfx.bits.length = 0;
+    sstate.tilt = 0;
+  }
   if (game.flaps > sstate.lastFlaps && game.phase !== 'crashed') sfx.puff(bx - r * 1.5, by, -1);
   sstate.lastFlaps = game.flaps;
   const half = config.obstacleWidth / 2;
@@ -784,72 +1054,31 @@ export function drawSoloPixel(ctx: B, w: number, h: number, game: Game, bus: Inp
   }
   sstate.lastPhase = game.phase;
 
-  const edges = [0, floorY * 0.35, floorY * 0.55, floorY * 0.7, floorY * 0.82, floorY];
-  for (let i = 0; i < 5; i++) {
-    b.fillStyle = C.sky[i];
-    b.fillRect(0, Math.round(edges[i]), W, Math.round(edges[i + 1]) - Math.round(edges[i]));
-  }
-  for (let i = 0; i < 7; i++) {
-    const span = W * 1.6;
-    let x = (hash(i + 1) * span - scroll * H * 0.15 - t * 2) % span;
-    if (x < 0) x += span;
-    cloud(x - W * 0.3, H * (0.12 + hash(i + 20) * 0.4), H * (0.03 + hash(i + 40) * 0.035));
-  }
-  b.fillStyle = C.hillFar;
-  for (let i = 0; i < 14; i++) {
-    const span = W * 1.5;
-    let x = (i * span) / 14 - ((scroll * H * 0.3) % span);
-    if (x < -40) x += span;
-    const rr = H * (0.08 + hash(i + 60) * 0.06);
-    b.beginPath();
-    b.arc(x, floorY + rr * 0.2, rr, 0, Math.PI * 2);
-    b.fill();
-  }
-  for (let i = 0; i < 12; i++) {
-    const span = W * 1.4;
-    let x = (i * span) / 12 - ((scroll * H * 0.5) % span);
-    if (x < -40) x += span;
-    const rr = H * (0.05 + hash(i + 80) * 0.05);
-    b.fillStyle = C.edge;
-    b.beginPath();
-    b.arc(x, floorY + rr * 0.3, rr + 1, 0, Math.PI * 2);
-    b.fill();
-    b.fillStyle = C.hill;
-    b.beginPath();
-    b.arc(x, floorY + rr * 0.3, rr, 0, Math.PI * 2);
-    b.fill();
-    b.fillStyle = C.hillLight;
-    b.beginPath();
-    b.arc(x - rr * 0.3, floorY - rr * 0.3, rr * 0.3, 0, Math.PI * 2);
-    b.fill();
-  }
+  // Nose up on a flap, then a slow tip forward into a dive as Bob falls.
+  let target = 0;
+  if (game.phase === 'crashed') target = Math.PI / 2;
+  else if (game.phase === 'flying') target = clamp(-0.4 + Math.max(0, game.vy) * 2.2, -0.4, 1.3);
+  const rate = target < sstate.tilt ? 14 : game.phase === 'crashed' ? 9 : 3.5;
+  sstate.tilt += (target - sstate.tilt) * Math.min(1, rate * dt);
 
-  const ow = config.obstacleWidth * H;
+  sideBackdrop(W, floorY, scroll, t);
+
+  const ow = config.obstacleWidth * S;
   for (const o of game.obstacles) {
-    const sx = (o.x - scroll) * H + bx;
+    const sx = (o.x - game.distance) * S + bx;
     if (sx < -ow || sx > W + ow) continue;
-    massStack(sx, ow, 0, (o.gapY - o.gap / 2) * H, true);
-    massStack(sx, ow, (o.gapY + o.gap / 2) * H, floorY, false);
+    massStack(sx, ow, -2, (o.gapY - o.gap / 2) * S, true);
+    massStack(sx, ow, (o.gapY + o.gap / 2) * S, floorY, false);
   }
 
-  b.fillStyle = C.edge;
-  b.fillRect(0, floorY - 1, W, 1);
-  const tile = 4;
-  const off = Math.floor((scroll * H) % (tile * 2));
-  for (let x = -off; x < W; x += tile) {
-    const odd = Math.floor((x + off) / tile) % 2 === 0;
-    b.fillStyle = odd ? C.grassA : C.grassB;
-    b.fillRect(x, floorY, tile, H - floorY);
-  }
+  groundStrip(W, H, floorY, scroll);
 
-  if (game.phase !== 'crashed' || game.y < 1.25) {
-    const lean = game.phase === 'crashed' ? 0 : clamp(game.vy * 0.6, -0.45, 0.5);
-    bobSide(bx, by, r, game.tilt + lean, game.wing[0], game.wing[1]);
-  }
+  const frame =
+    game.phase === 'ready' ? [0, 1, 2, 1][Math.floor(t * 8) % 4] : game.phase === 'crashed' ? 1 : wingFrame(game.wing[0]);
+  bobSprite(bx, by, sstate.tilt, frame);
   sfx.draw();
 
-  txt(`${game.metres.toFixed(1)}M`, cx, 20, 4, C.white);
-  txt(`BEST ${best.toFixed(1)}M`, cx, 40, 1, C.white);
+  if (game.phase !== 'crashed') bigTxt(`${game.metres.toFixed(1)}M`, cx, 22, 4, C.white);
 
   const bb = bus.bobs[0];
   const px = W - 62;
@@ -860,13 +1089,16 @@ export function drawSoloPixel(ctx: B, w: number, h: number, game: Game, bus: Inp
   txt(label, px + 28, 48, 1, C.panelEdge, null);
 
   if (game.phase === 'ready') {
-    const pw = Math.min(W - 10, 220);
-    panel(cx - pw / 2, H - 60, pw, 48);
-    txt('SWING THE WEIGHT', cx, H - 48, 2, C.ink, null);
-    txt('OR TAP SPACE TO FLY', cx, H - 34, 1, C.ink, null);
-    txt('FASTER: CLIMB   SLOWER: SINK', cx, H - 24, 1, C.panelEdge, null);
+    txt(`BEST ${best.toFixed(1)}M`, cx, 44, 1, C.white);
+    bigTxt('SWING TO FLY', cx, 66, 3, C.title);
+    const pw = Math.min(W - 10, 200);
+    panel(cx - pw / 2, floorY - 52, pw, 40);
+    txt('SWING THE WEIGHT', cx, floorY - 42, 1, C.ink, null);
+    txt('OR TAP SPACE', cx, floorY - 32, 1, C.ink, null);
+    txt('FASTER: CLIMB   SLOWER: SINK', cx, floorY - 21, 1, C.panelEdge, null);
   }
-  if (game.phase === 'crashed') drawCrashPanel(W, H, `${game.metres.toFixed(1)} M`, 'CRASHED', game.metres >= best && game.metres > 0, `BEST ${best.toFixed(1)} M`);
+  if (game.phase === 'crashed')
+    drawCrashPanel(W, H, game.crashedFor, `${game.metres.toFixed(1)}M`, 'KEEP THE SWING STEADY', game.metres >= best && game.metres > 0, `BEST ${best.toFixed(1)}M`);
 
   if (sfx.flash > 0) {
     b.fillStyle = 'rgba(255, 255, 255, 0.85)';
@@ -880,37 +1112,40 @@ export function drawSoloPixel(ctx: B, w: number, h: number, game: Game, bus: Inp
 export function drawTitlePixel(ctx: B, w: number, h: number, time: number, mode: 'solo' | 'wings', simOn: boolean, cameraOn: boolean) {
   const W = begin(w, h);
   const H = LH;
+  const S = Math.round(H * 0.84);
   const cx = W / 2;
-  const cy = H / 2;
-  const zb = wc.cameraBack;
-  const proj: Proj = (wx, wy, d) => {
-    const s = zb / (zb + d);
-    return { x: cx + wx * s * H, y: cy + (wy - 0.5) * s * H, s };
-  };
-  world3d(W, H, proj, time * 1.5, time, 0);
+  const floorY = Math.round(config.floor * S);
+  const scroll = time * config.speed * S;
+  sideBackdrop(W, floorY, scroll, time);
+  groundStrip(W, H, floorY, scroll);
 
-  txt('FLAPPY BOB', cx, 34, 5, C.ink, C.ink);
-  txt('FLAPPY BOB', cx, 31, 5, C.title);
-  txt('A FLYING GAME YOU PLAY WITH REAL PENDULUMS', cx, 58, 1, C.white);
+  // Logo: FLAPPY in white, BOB in Bob's orange, chunky outline and a drop shadow.
+  const s = W >= 340 ? 5 : 4;
+  const cw = 6 * s + Math.ceil(s / 2);
+  const left = Math.round(cx - (10 * cw - s) / 2);
+  bigTxt('FLAPPY', left, 42, s, C.white, 'left', true);
+  bigTxt('BOB', left + 7 * cw, 42, s, C.bob, 'left', true);
+  txt('A FLYING GAME YOU PLAY WITH REAL PENDULUMS', cx, 72, 1, C.white);
 
-  const flap = (time * 2.2) % 1;
-  bobSide(cx, 92 + Math.sin(time * 3) * 3, 13, -0.08, 1 - flap, 1 - flap);
+  const flap = [0, 1, 2, 1][Math.floor(time * 8) % 4];
+  bobSprite(cx, 108 + Math.round(Math.sin(time * 3) * 3), 0, flap, 2, false);
 
   const modes = [
     { id: 'solo', key: '1', name: 'SOLO', line: 'ONE WEIGHT, SIDE VIEW' },
     { id: 'wings', key: '2', name: 'WINGS', line: 'ONE WEIGHT PER WING' },
   ] as const;
+  const bw = Math.min(140, Math.floor((W - 30) / 2));
   modes.forEach((m, i) => {
-    const bx = cx + (i === 0 ? -1 : 1) * 77;
+    const bx = cx + (i === 0 ? -1 : 1) * (bw / 2 + 6);
     const on = m.id === mode;
-    button(bx - 72, 134, 144, 32, on);
-    txt(`${m.key} ${m.name}`, bx, 145, 2, on ? C.ink : '#7a6a54', null);
-    txt(m.line, bx, 158, 1, on ? C.ink : '#7a6a54', null);
+    button(bx - bw / 2, 140, bw, 32, on);
+    txt(`${m.key} ${m.name}`, bx, 151, 2, on ? C.ink : '#7a6a54', null);
+    txt(m.line, bx, 164, 1, on ? C.ink : '#7a6a54', null);
   });
 
-  if (Math.floor(time * 2.5) % 2 === 0) txt('PRESS SPACE', cx, 186, 2, C.white);
+  if (Math.floor(time * 2.5) % 2 === 0) txt('PRESS SPACE', cx, 187, 2, C.white);
   const input = cameraOn ? 'CAMERA ON' : simOn ? 'SIM PENDULUMS' : 'KEYBOARD';
-  txt(`LOOK: PIXEL   N: NEXT LOOK   INPUT: ${input}`, cx, 206, 1, C.white);
-  txt('P SIM  W/S LEFT  UP/DOWN RIGHT  C CAMERA  D DEBUG', cx, 218, 1, C.white);
+  txt(`LOOK: PIXEL   N: NEXT LOOK   INPUT: ${input}`, cx, floorY + 20, 1, C.cream, C.soilDark);
+  txt('P SIM  W/S LEFT  UP/DOWN RIGHT  C CAMERA  D DEBUG', cx, floorY + 31, 1, C.cream, C.soilDark);
   present(ctx, w, h, 0);
 }
