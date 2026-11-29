@@ -55,21 +55,25 @@ export const wingsConfig = {
   hoopYMin: 0.28,
   hoopYMax: 0.7,
   hoopYStep: 0.18,
+  /** Easy: Bob holds his height by himself and every hoop is level, so the weights only steer left and right. */
+  flat: false,
 };
 
-// Difficulty. Hard is the tuning above. Easy changes only the values listed here: bigger
-// hoops and gaps, a gentler course and a little more time to line up. It is the default
-// when the camera is flying Bob, because real weights are harder to place than keys.
-export type Difficulty = 'easy' | 'hard';
+// Difficulty. Hard is the tuning above. Medium changes only the values listed here: bigger
+// hoops and gaps, a gentler course and a little more time to line up. Easy is medium with
+// Wings flown sideways only (`flat`): no height to hold. Solo has no sideways, so its easy is
+// its medium. Easy is the default when the camera is flying Bob.
+export type Difficulty = 'easy' | 'medium' | 'hard';
 
-const easySolo: Partial<typeof config> = {
+const mediumSolo: Partial<typeof config> = {
   speed: 0.26,
   gapStart: 0.5,
   gapMin: 0.36,
   gapShrink: 0.004,
   maxGapShift: 0.16,
 };
-const easyWings: Partial<typeof wingsConfig> = {
+const mediumWings: Partial<typeof wingsConfig> = {
+  flat: false,
   speed: 1.7,
   hoopRadius: 0.25,
   hoopRadiusMin: 0.18,
@@ -84,11 +88,12 @@ const pick = <T extends object>(from: T, like: Partial<T>): Partial<T> => {
   for (const k of Object.keys(like) as (keyof T)[]) out[k] = from[k];
   return out;
 };
-const hardSolo = pick(config, easySolo);
-const hardWings = pick(wingsConfig, easyWings);
+const easyWings: Partial<typeof wingsConfig> = { ...mediumWings, flat: true };
+const hardSolo = pick(config, mediumSolo);
+const hardWings = pick(wingsConfig, mediumWings);
 
 /** Call only when the difficulty changes, so values tuned in the console survive a new attempt. */
 export function applyDifficulty(d: Difficulty) {
-  Object.assign(config, d === 'easy' ? easySolo : hardSolo);
-  Object.assign(wingsConfig, d === 'easy' ? easyWings : hardWings);
+  Object.assign(config, d === 'hard' ? hardSolo : mediumSolo);
+  Object.assign(wingsConfig, d === 'easy' ? easyWings : d === 'medium' ? mediumWings : hardWings);
 }

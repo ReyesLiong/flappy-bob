@@ -250,7 +250,20 @@ const CELL_ON = 3; // matching pixels a cell needs before it can join a patch
  */
 const SAT_KEEP = 0.7;
 const SOLID = 5; // of a pixel's 8 neighbours, how many must match too. Speckle fails, a weight passes
-const CHANGED = 60; // red + green + blue change since the last frame that counts as movement
+/**
+ * Still things are background. Each pixel counts up by 2 while it matches and down by 3 while it does
+ * not, so one that matches more than 60 percent of the time climbs (a wall that flickers in and
+ * out of the match still counts as still). Past STILL (about 1.5 s of matching without a break) it is ignored, so walls,
+ * wallpaper and chairs drop out by themselves. A swinging weight never covers one pixel for more
+ * than half the time, so it is never ignored. A weight hanging still is, until it swings again.
+ */
+const STILL = 90;
+const STILL_MAX = 180;
+/** A clicked object smaller than this is not a weight: the click is refused. */
+export const MIN_SAMPLE = 60;
+const CHANGED = 60;
+/** Share of a patch that must have changed since the last frame for it to count as moving. */
+export const MOVING = 0.04; // red + green + blue change since the last frame that counts as movement
 
 // Scratch space, reused every frame.
 let raw = new Uint8Array(0);
@@ -294,6 +307,7 @@ export function findBlob(
   last: Uint8ClampedArray | null,
   near: { x: number; y: number } | null = null,
   hold = 0.75,
+  stay: Uint8Array | null = null,
 ): Blob {
   mask.fill(0);
   const none: Blob = { found: false, x: 0, y: 0, count: 0, stray: 0, moving: 0 };
@@ -322,26 +336,37 @@ export function findBlob(
 
   for (let y = y0; y < y1; y++) {
     for (let x = x0; x < x1; x++) {
-      const i = (y * W + x) * 4;
+      const p = y * W + x;
+      const i = p * 4;
       const r = d[i];
       const g = d[i + 1];
       const b = d[i + 2];
       const max = r > g ? (r > b ? r : b) : g > b ? g : b;
-      if (max < 40) continue; // too dark to trust the hue
-      const min = r < g ? (r < b ? r : b) : g < b ? g : b;
-      const delta = max - min;
-      const sat = delta / max;
-      if (sat < minSat) continue;
-      let h: number;
-      if (max === r) h = ((g - b) / delta) % 6;
-      else if (max === g) h = (b - r) / delta + 2;
-      else h = (r - g) / delta + 4;
-      h *= 60;
-      if (h < 0) h += 360;
-      let dh = Math.abs(h - t.h);
-      if (dh > 180) dh = 360 - dh;
-      if (dh > s.hueTol) continue;
-      raw[y * W + x] = 1;
+      let on = false;
+      if (max >= 40) {
+        // (darker than that is too dark to trust the hue)
+        const min = r < g ? (r < b ? r : b) : g < b ? g : b;
+        const delta = max - min;
+        if (delta / max >= minSat) {
+          let h: number;
+          if (max === r) h = ((g - b) / delta) % 6;
+          else if (max === g) h = (b - r) / delta + 2;
+          else h = (r - g) / delta + 4;
+          h *= 60;
+          if (h < 0) h += 360;
+          let dh = Math.abs(h - t.h);
+          if (dh > 180) dh = 360 - dh;
+          on = dh <= s.hueTol;
+        }
+      }
+      if (stay) {
+        const k = stay[p];
+        if (on) {
+          if (k < STILL_MAX) stay[p] = k + 2;
+          if (k >= STILL) on = false;
+        } else if (k) stay[p] = k > 3 ? k - 3 : 0;
+      }
+      if (on) raw[p] = 1;
     }
   }
 
@@ -423,11 +448,13 @@ export function findBlob(
     } else {
       score = p.n; // size unknown (settings from before sizes were stored): biggest wins
     }
+    // Only something moving can be picked up. Once it is being followed (`near`), it may pause
+    // where it is, as a weight does at each end of its swing. So a face or a hand that happens
+    // to be the right colour and size is not taken for the weight just by being there.
+    const dist = near ? Math.hypot(p.x - near.x, p.y - near.y) : Infinity;
+    if (p.moved / p.n < MOVING && dist > 40) continue;
     score *= 1 + Math.min(1, p.moved / p.n / 0.1);
-    if (near) {
-      const dist = Math.hypot(p.x - near.x, p.y - near.y);
-      score *= 1 - hold + hold / (1 + (dist / 60) ** 2);
-    }
+    if (near) score *= 1 - hold + hold / (1 + (dist / 60) ** 2);
     if (score > bestScore) {
       bestScore = score;
       best = p;

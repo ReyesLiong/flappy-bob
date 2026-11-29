@@ -180,8 +180,14 @@ export class WingsGame {
     this.flightTime += dt;
     if (this.inSync) this.syncTime += dt;
 
-    this.vy += (config.gravity - config.drag * this.vy) * dt;
-    this.y += this.vy * dt;
+    if (wc.flat) {
+      // Easy: height looks after itself, the weights only steer.
+      this.vy = 0;
+      this.y = 0.5;
+    } else {
+      this.vy += (config.gravity - config.drag * this.vy) * dt;
+      this.y += this.vy * dt;
+    }
     this.vx += (-wc.dragX * this.vx - wc.centre * this.x) * dt;
     this.x += this.vx * dt;
     this.lean += (this.vx - this.lean) * Math.min(1, dt * 3);
@@ -228,7 +234,7 @@ export class WingsGame {
       let y = 0.5;
       if (last && !easy) {
         x = clamp(last.x + (Math.random() * 2 - 1) * wc.hoopXStep, -wc.hoopXRange, wc.hoopXRange);
-        y = clamp(last.y + (Math.random() * 2 - 1) * wc.hoopYStep, wc.hoopYMin, wc.hoopYMax);
+        if (!wc.flat) y = clamp(last.y + (Math.random() * 2 - 1) * wc.hoopYStep, wc.hoopYMin, wc.hoopYMax);
       }
       this.hoops.push({ d, x, y, r, done: false });
       this.count++;

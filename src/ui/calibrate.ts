@@ -151,7 +151,7 @@ export function drawCalibration(ctx: Ctx, w: number, h: number, tracker: Tracker
       t
         ? `${sw.flapsPerSec.toFixed(2)} flaps/s   swing ${sw.amp.toFixed(0)} px`
         : `click it in the ${SLOT_NAME[i]} half`,
-      t ? `${blob.found ? `seen, ${blob.count} px${blob.moving > 0.04 ? ', moving' : ''}` : 'not seen'}   hue ${t.h.toFixed(0)} +-${tracker.settings[i].hueTol}${tracker.settings[i].satMin === null ? '' : `  sat ${Math.round(tracker.settings[i].satMin! * 100)}+`}` : '',
+      t ? `${blob.found ? `seen, ${blob.count} px${blob.moving > 0.04 ? ', moving' : ''}` : 'still or hidden'}   hue ${t.h.toFixed(0)} +-${tracker.settings[i].hueTol}${tracker.settings[i].satMin === null ? '' : `  sat ${Math.round(tracker.settings[i].satMin! * 100)}+`}` : '',
     ];
     for (const line of lines) {
       ctx.fillText(line, rx, ry, w - rx - pad * 0.5);
@@ -172,6 +172,10 @@ export function drawCalibration(ctx: Ctx, w: number, h: number, tracker: Tracker
     ctx.fillText('a colour is dull: wrap that weight', rx, ry);
     ctx.fillText('in something brighter', rx, ry + small * 1.45);
     ry += small * 3.1;
+  }
+  if (tracker.note && performance.now() - tracker.noteAt < 5000) {
+    ctx.fillText(tracker.note, rx, ry, w - rx - pad * 0.5);
+    ry += small * 1.6;
   }
   if (stray) {
     ctx.fillText(`something else in view matches the`, rx, ry);

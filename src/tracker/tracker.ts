@@ -1,6 +1,6 @@
 import type { InputBus, Wing } from '../input/bus';
 
-import { defaultSettings, findBlob, sampleObject, type Blob, type TrackSettings } from './colour';
+import { MIN_SAMPLE, MOVING, defaultSettings, findBlob, sampleObject, type Blob, type TrackSettings } from './colour';
 import { SwingDetector } from './swing';
 import { SyntheticCamera } from './synthetic';
 
@@ -31,6 +31,13 @@ export class Tracker {
   private lastImage = new Uint8ClampedArray(W * H * 4);
   private haveLast = false;
   private lastSum = 0;
+  /** Per pixel, how long it has matched each colour without a break. Long means background. */
+  private stay: [Uint8Array, Uint8Array] = [new Uint8Array(W * H), new Uint8Array(W * H)];
+  /** A message for the camera check, and when it was set. */
+  note = '';
+  noteAt = 0;
+  /** When each followed patch last moved. One that sits still for 1.5 s is let go. */
+  private movedAt: [number, number] = [0, 0];
   settings: [TrackSettings, TrackSettings] = load();
   status: TrackerStatus = 'off';
   error = '';
@@ -171,7 +178,7 @@ export class Tracker {
       // While the weight is swinging, stay close to it. While it hangs still, loosen the hold,
       // so a weight that starts moving somewhere else can take over from a still lookalike.
       const hold = swing.amp >= swing.minAmp ? 0.75 : 0.4;
-      const blob = findBlob(img.data, W, H, settings, this.masks[i], last, this.lastGood[i], hold);
+      const blob = findBlob(img.data, W, H, settings, this.masks[i], last, this.lastGood[i], hold, this.stay[i]);
       // A sudden leap across the picture is far more likely to be something else of the same
       // colour than the weight. Ignore it unless it stays there.
       const was = this.lastGood[i];
@@ -180,6 +187,9 @@ export class Tracker {
       } else if (blob.found) {
         this.jumps[i] = 0;
         this.lastGood[i] = { x: blob.x, y: blob.y };
+        if (blob.moving >= MOVING || !was) this.movedAt[i] = now;
+        // Still for too long: let go, so only something that moves is picked up next.
+        else if (now - this.movedAt[i] > 1500) this.lastGood[i] = null;
       }
       this.blobs[i] = blob;
       if (blob.found) {
@@ -212,6 +222,14 @@ export class Tracker {
     // Measure the whole object under the click: its colour, how much that colour varies
     // (which sets the tolerance) and its size (which rules out bigger and smaller lookalikes).
     const sample = sampleObject(this.ctx.getImageData(0, 0, W, H).data, W, H, fx, fy);
+    if (sample.size === null || sample.size < MIN_SAMPLE) {
+      // A tiny or patchy sample matches half the room. Keep what we had.
+      this.note = 'click missed the weight: hold it nearer and click its middle';
+      this.noteAt = performance.now();
+      return;
+    }
+    this.note = '';
+    this.stay[i].fill(0);
     this.settings[i].target = sample.target;
     this.settings[i].hueTol = sample.hueTol;
     this.settings[i].size = sample.size;
@@ -229,6 +247,7 @@ export class Tracker {
     for (const i of [0, 1] as const) {
       // Back to the built-in green and red.
       this.settings[i] = defaultSettings(i);
+      this.stay[i].fill(0);
       this.lastGood[i] = null;
       this.swings[i].reset();
       this.swings[i].flaps = 0;
@@ -289,7 +308,7 @@ function load(): [TrackSettings, TrackSettings] {
     const raw = localStorage.getItem(STORE);
     if (raw) {
       const saved = JSON.parse(raw);
-      for (const i of [0, 1] as const) if (saved[i]?.target) out[i] = { ...out[i], ...saved[i] };
+      for (const i of [0, 1] as const) if (saved[i]?.target && saved[i].size >= MIN_SAMPLE) out[i] = { ...out[i], ...saved[i] };
     }
   } catch {
     // fall through to defaults

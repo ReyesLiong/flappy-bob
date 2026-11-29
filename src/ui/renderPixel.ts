@@ -1383,7 +1383,7 @@ export function drawSoloPixel(ctx: B, w: number, h: number, game: Game, bus: Inp
 
 // ---------- Title ----------
 
-export function drawTitlePixel(ctx: B, w: number, h: number, time: number, mode: 'solo' | 'wings', simOn: boolean, cameraOn: boolean, difficulty: 'easy' | 'hard' = 'hard', menu: Menu = NO_MENU) {
+export function drawTitlePixel(ctx: B, w: number, h: number, time: number, mode: 'solo' | 'wings', simOn: boolean, cameraOn: boolean, difficulty: 'easy' | 'medium' | 'hard' = 'hard', menu: Menu = NO_MENU) {
   const W = begin(w, h);
   const H = LH;
   const S = Math.round(H * 0.84);
@@ -1424,7 +1424,7 @@ export function drawTitlePixel(ctx: B, w: number, h: number, time: number, mode:
     holdPrompt(cx, 186, '', menu.hold, false);
   } else if (blink) txt('PRESS SPACE', cx, 187, 2, C.white);
   const input = cameraOn ? 'CAMERA ON' : simOn ? 'SIM PENDULUMS' : 'KEYBOARD';
-  txt(`E: ${difficulty === 'easy' ? 'EASY' : 'HARD'}   INPUT: ${input}`, cx, floorY + 20, 1, C.cream, C.soilDark);
+  txt(`E: ${difficulty.toUpperCase()}   INPUT: ${input}`, cx, floorY + 20, 1, C.cream, C.soilDark);
   txt('P SIM  W/S LEFT  UP/DOWN RIGHT  C CAMERA  M MUTE  D DEBUG', cx, floorY + 31, 1, C.cream, C.soilDark);
   present(ctx, w, h, 0);
 }

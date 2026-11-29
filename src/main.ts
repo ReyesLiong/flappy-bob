@@ -31,10 +31,10 @@ let debug = false;
 let simOn = false;
 const held = new Set<string>();
 
-// Difficulty. E on the title picks easy or hard. Until someone picks, it is easy when the
+// Difficulty. E on the title steps through easy, medium and hard. Until someone picks, it is easy when the
 // camera is flying Bob and hard on keys and simulated pendulums.
 const savedDifficulty = localStorage.getItem('flappybob.difficulty');
-let chosenDifficulty: Difficulty | null = savedDifficulty === 'easy' || savedDifficulty === 'hard' ? savedDifficulty : null;
+let chosenDifficulty: Difficulty | null = savedDifficulty === 'easy' || savedDifficulty === 'medium' || savedDifficulty === 'hard' ? savedDifficulty : null;
 let difficulty: Difficulty = 'hard';
 /** True when the camera has at least one colour to follow, so the weights (or hands) can drive. */
 const cameraFlies = () => tracker.running && tracker.settings.some((t) => t.target !== null);
@@ -46,7 +46,7 @@ function syncDifficulty() {
 }
 
 // Best scores are kept apart for each difficulty, so an easy run cannot top the hard board.
-const bestKey = (m: Mode) => `flappybob.best${m === 'wings' ? '.wings' : ''}${difficulty === 'easy' ? '.easy' : ''}`;
+const bestKey = (m: Mode) => `flappybob.best${m === 'wings' ? '.wings' : ''}${difficulty === 'easy' ? '.flat' : difficulty === 'medium' ? '.easy' : ''}`; // medium was called easy before Sun 12:50
 const best = (m: Mode) => Number(localStorage.getItem(bestKey(m)) ?? 0) || 0;
 
 // The weights also work the menus, so nobody has to reach for the keyboard.
@@ -171,7 +171,7 @@ window.addEventListener('keydown', (e) => {
     case 'KeyE':
       if (screen === 'title') {
         syncDifficulty();
-        chosenDifficulty = difficulty === 'easy' ? 'hard' : 'easy';
+        chosenDifficulty = difficulty === 'easy' ? 'medium' : difficulty === 'medium' ? 'hard' : 'easy';
         localStorage.setItem('flappybob.difficulty', chosenDifficulty);
         syncDifficulty();
       }
