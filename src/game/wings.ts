@@ -1,4 +1,4 @@
-import { config, wingsConfig as wc } from './config';
+import { config, ramp, wingsConfig as wc } from './config';
 import type { Wing } from '../input/bus';
 import type { Phase } from './game';
 import { crashQuip, type CrashKind } from './quips';
@@ -195,7 +195,7 @@ export class WingsGame {
     }
     // Early on, a nudge towards the middle of the next hoop. It fades out as the game gets harder.
     const next = this.hoops.find((h) => !h.done);
-    const help = wc.assist * (1 - clamp(this.threaded / wc.rampHoops, 0, 1));
+    const help = wc.assist * (1 - ramp(this.threaded));
     if (next && help > 0) {
       this.vx += help * (next.x - this.x) * dt;
       if (!wc.flat) this.vy += help * (next.y - this.y) * dt;
@@ -221,7 +221,7 @@ export class WingsGame {
     }
 
     // Faster as the hoops go by.
-    const step = (wc.speed + (wc.speedMax - wc.speed) * clamp(this.threaded / wc.rampHoops, 0, 1)) * dt;
+    const step = (wc.speed + (wc.speedMax - wc.speed) * ramp(this.threaded)) * dt;
     this.travelled += step;
     for (const h of this.hoops) {
       h.d -= step;
@@ -251,9 +251,9 @@ export class WingsGame {
       if (d > wc.far) return;
       // A gentle start: the first two hoops are big and dead ahead.
       const easy = this.count < 2;
-      // Harder as the game goes on: k runs from 0 at the start to 1 after rampHoops hoops.
+      // Harder as the game goes on: k runs from 0 at the start to 1 (see `ramp`), steeper after the knee.
       // Hoops shrink, and the moves between them grow from a gentle share to the full step.
-      const k = clamp((this.count - 2) / wc.rampHoops, 0, 1);
+      const k = ramp(this.count - 2);
       const reach = wc.easeStart + (1 - wc.easeStart) * k;
       const r = easy ? wc.hoopRadius * 1.2 : wc.hoopRadius + (wc.hoopRadiusMin - wc.hoopRadius) * k;
       let x = 0;

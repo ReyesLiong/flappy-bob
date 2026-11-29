@@ -57,12 +57,28 @@ export const wingsConfig = {
   hoopYMin: 0.28,
   hoopYMax: 0.7,
   hoopYStep: 0.18, // at full difficulty
-  rampHoops: 25, // hoops until full difficulty
+  // Difficulty runs from 0 to 1 (see `ramp` below): gently up to rampKnee hoops, at the slope that
+  // would take rampHoops hoops to finish, then steeply, reaching 1 at rampFull hoops.
+  rampHoops: 25,
+  rampKnee: 8,
+  rampFull: 16,
   // A helping hand: Bob is drawn towards the middle of the next hoop, like a spring of this
-  // strength. Full at the start, fading to nothing at full difficulty.
+  // strength. Full at the start, fading with the difficulty to nothing at rampFull hoops.
   assist: 2,
   easeStart: 0.35, // share of the full range and steps that the first hoops use
   /** Bob holds his height by himself and every hoop is level. Off in the normal game, kept for tuning. */
   flat: false,
 };
 
+/**
+ * How hard the game is after n hoops, 0 (the start) to 1 (full difficulty). Two straight lines:
+ * a gentle one up to the knee, then a steep one. Hoop size, the moves between hoops, the speed
+ * and the fading of the nudge all read this one number.
+ */
+export function ramp(n: number): number {
+  const w = wingsConfig;
+  if (n <= 0) return 0;
+  const atKnee = w.rampKnee / w.rampHoops;
+  if (n <= w.rampKnee) return n / w.rampHoops;
+  return Math.min(1, atKnee + ((1 - atKnee) * (n - w.rampKnee)) / (w.rampFull - w.rampKnee));
+}
