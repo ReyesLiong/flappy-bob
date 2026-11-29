@@ -1164,21 +1164,35 @@ export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bu
     b.fillRect(0, 0, W, H);
   }
 
-  // Pause and restart, small, one in each bottom corner.
+  // One small pause button. Pressing it opens the pause menu: resume, restart or back to the title.
   titleButtons.length = 0;
-  const bw2 = 50;
-  const by2 = H - 19;
-  button(5, by2, bw2, 15, paused);
-  txt(paused ? 'RESUME' : 'PAUSE', 5 + bw2 / 2, by2 + 6, 1, C.ink, null);
-  titleButtons.push({ id: 'pause', x: 5, y: by2, w: bw2, h: 15 });
-  button(W - 5 - bw2, by2, bw2, 15, false);
-  txt('RESTART', W - 5 - bw2 / 2, by2 + 6, 1, C.ink, null);
-  titleButtons.push({ id: 'restart', x: W - 5 - bw2, y: by2, w: bw2, h: 15 });
-  if (paused) {
-    b.fillStyle = 'rgba(43, 29, 20, 0.45)';
-    b.fillRect(0, 76, W, H - 76 - 24);
-    bigTxt('PAUSED', cx, cy, 4, C.white);
-    txt('CLICK RESUME TO CARRY ON', cx, cy + 24, 1, C.white);
+  if (!paused) {
+    const px = 5;
+    const py = H - 21;
+    button(px, py, 17, 17, false);
+    b.fillStyle = C.ink;
+    b.fillRect(px + 5, py + 4, 2, 7);
+    b.fillRect(px + 10, py + 4, 2, 7);
+    titleButtons.push({ id: 'pause', x: px, y: py, w: 17, h: 17 });
+  } else {
+    b.fillStyle = 'rgba(43, 29, 20, 0.55)';
+    b.fillRect(0, 0, W, H);
+    const mw = 150;
+    const mx = Math.round(cx - mw / 2);
+    const my = Math.round(cy - 62);
+    panel(mx, my, mw, 124);
+    txt('PAUSED', cx, my + 15, 2, C.ink, null);
+    const items: [TitleButton, string][] = [
+      ['resume', 'RESUME'],
+      ['restart', 'RESTART'],
+      ['quit', 'MAIN MENU'],
+    ];
+    items.forEach(([id, label], i) => {
+      const iy = my + 30 + i * 30;
+      button(mx + 12, iy, mw - 24, 24, i === 0);
+      txt(label, cx, iy + 10, 2, C.ink, null);
+      titleButtons.push({ id, x: mx + 12, y: iy, w: mw - 24, h: 24 });
+    });
   }
   present(ctx, w, h, wfx.shake, wfx.punch);
 }
@@ -1424,7 +1438,7 @@ export function drawSoloPixel(ctx: B, w: number, h: number, game: Game, bus: Inp
 // ---------- Title ----------
 
 /** Where the title's buttons were last drawn, in buffer pixels, so a click can find them. */
-export type TitleButton = 'play' | 'mode' | 'camera' | 'pause' | 'restart';
+export type TitleButton = 'play' | 'mode' | 'camera' | 'pause' | 'resume' | 'restart' | 'quit';
 const titleButtons: { id: TitleButton; x: number; y: number; w: number; h: number }[] = [];
 
 /** Which title button is under a click at page position px, py, if any. h is the page height. */

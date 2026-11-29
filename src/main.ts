@@ -57,7 +57,7 @@ const current = () => (mode === 'solo' ? game : wings);
 
 // Demo: a playground before the real game. The normal game, but nothing can crash Bob. It ends
 // once the player has flown through a few hoops, then the real game starts. T on the title
-// starts it, Enter or Esc skips it.
+// starts it, Enter skips it.
 const TUTORIAL_DONE = 'flappybob.tutorial';
 interface Tutorial {
   step: number;
@@ -199,6 +199,14 @@ function menuStep(dt: number): number {
   return 0;
 }
 
+/** Back to the title from anywhere, leaving the demo if it was running. */
+function toTitle() {
+  paused = false;
+  if (tutorial) endTutorial(false, false);
+  current().reset();
+  screen = 'title';
+}
+
 function setMode(m: Mode) {
   mode = m;
   localStorage.setItem('flappybob.mode', m);
@@ -223,10 +231,7 @@ window.addEventListener('keydown', (e) => {
       sound.toggleMute();
       break;
     case 'KeyR':
-      paused = false;
-      if (tutorial) endTutorial(false, false);
-      current().reset();
-      screen = 'title';
+      toTitle();
       break;
     case 'KeyT':
       if (screen === 'title') startTutorial();
@@ -247,7 +252,7 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'Escape':
       if (screen === 'calibrate') screen = 'title';
-      else if (tutorial) endTutorial(true, false);
+      else if (screen === 'play') paused = !paused; // Esc is the pause key, as in most games
       break;
     case 'Enter':
       if (tutorial) endTutorial(true, false);
@@ -288,8 +293,10 @@ canvas.addEventListener('click', (e) => {
   }
   if (screen === 'play' && mode === 'wings') {
     const hit = titleHit(e.clientX, e.clientY, cssH);
-    if (hit === 'pause') paused = !paused;
+    if (hit === 'pause') paused = true;
+    else if (hit === 'resume') paused = false;
     else if (hit === 'restart') fresh();
+    else if (hit === 'quit') toTitle();
     return;
   }
   if (screen !== 'calibrate' || !tracker.running) return;

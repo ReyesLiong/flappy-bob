@@ -17,13 +17,13 @@ Then open http://localhost:5173 in Chrome. Node version is in `.nvmrc` (`fnm use
 | --- | --- |
 | Space | Start, flap both wings, fly again after a crash |
 | F / J | Left wing / right wing |
-| Mouse | On the title: PLAY starts, MODE switches between the demo (a guided practice where nothing can crash Bob) and the normal game, CAMERA turns the camera on or off. During a flight: PAUSE (bottom left) and RESTART (bottom right) |
+| Mouse | On the title: PLAY starts, MODE switches between the demo (a guided practice where nothing can crash Bob) and the normal game, CAMERA turns the camera on or off. During a flight: the pause button (bottom left, or Esc) opens a menu with resume, restart and main menu |
 | H | On the camera check: switch between watching swinging weights and watching hands flap up and down (the no rig fallback) |
 | P | Simulated pendulums on or off |
 | W / S | Pull or let out the left simulated string |
 | Up / Down | Pull or let out the right simulated string |
 | C | Camera check: both weights are green and are told apart by side, so keep each in its own half of the picture. They are found without clicking. If one is missed, hold it still and click it. The click measures its colour, tolerance and size. `[` and `]` change the tolerance, Backspace goes back to the built-in colours (the green and red measured from the real weights, used until you click), V shows a synthetic test picture |
-| T | On the title: the demo playground. The normal game, but nothing can crash Bob. Fly through 3 hoops and the real game starts. Enter or Esc skips it |
+| T | On the title: the demo playground. The normal game, but nothing can crash Bob. Fly through 3 hoops and the real game starts. Enter skips it |
 | M | Mute or unmute the sound |
 | R | Back to the title |
 | D | Debug overlay |
