@@ -32,15 +32,28 @@ export interface Blob {
   moving: number;
 }
 
-export const defaultSettings = (): TrackSettings => ({
-  target: null,
-  hueTol: 14,
+/**
+ * The built-in colours, measured from photos of the real weights at the venue (Sun 29 Nov):
+ * slot 0 is the green weight (left wing), slot 1 the red weight (right wing). The tracker
+ * starts with these, so it works before anyone clicks. A click on the camera check replaces them.
+ * Red is matched tightly on purpose: the wallpaper, skin and the chairs are all reddish, and
+ * at this tolerance the weight is about ten times bigger than anything else that matches.
+ * Sizes are for the 640 by 360 frame with the camera about as far away as in the photos.
+ */
+const PRESETS = [
+  { target: { h: 166, s: 0.53, v: 0.45 }, hueTol: 10, size: 205, satMin: 0.37 },
+  { target: { h: 7, s: 0.62, v: 0.64 }, hueTol: 8, size: 210, satMin: 0.47 },
+] as const;
+
+export const defaultSettings = (slot: 0 | 1): TrackSettings => ({
+  target: { ...PRESETS[slot].target },
+  hueTol: PRESETS[slot].hueTol,
   satTol: 0.3,
   minPixels: 80,
   zone: { x0: 0, y0: 0, x1: 1, y1: 1 },
   homeX: null,
-  size: null,
-  satMin: null,
+  size: PRESETS[slot].size,
+  satMin: PRESETS[slot].satMin,
 });
 
 export function rgbToHsv(r: number, g: number, b: number): Target {
@@ -117,7 +130,7 @@ export function sampleObject(d: Uint8ClampedArray, W: number, H: number, fx: num
     }
   }
   const seed = sampleColour(patch);
-  const fallback: Sample = { target: seed, hueTol: defaultSettings().hueTol, size: null, satMin: null };
+  const fallback: Sample = { target: seed, hueTol: 14, size: null, satMin: null };
 
   const x0 = Math.max(0, cx - GROW);
   const x1 = Math.min(W - 1, cx + GROW);

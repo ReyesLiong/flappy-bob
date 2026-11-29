@@ -6,8 +6,7 @@ import { SyntheticCamera } from './synthetic';
 
 const W = 640;
 const H = 360;
-const STORE = 'flappybob.tracker.v2';
-const OLD_STORE = 'flappybob.tracker.v1';
+const STORE = 'flappybob.tracker.v3'; // v3: starts from the built-in colours, older saves are dropped
 const CONTROL = 'flappybob.control';
 const WINGS: [Wing, Wing] = ['left', 'right'];
 const noBlob = (): Blob => ({ found: false, x: 0, y: 0, count: 0, stray: 0, moving: 0 });
@@ -228,14 +227,13 @@ export class Tracker {
   /** Forget both colours. */
   clearTargets() {
     for (const i of [0, 1] as const) {
-      this.settings[i].target = null;
-      this.settings[i].homeX = null;
-      this.settings[i].size = null;
-      this.settings[i].satMin = null;
+      // Back to the built-in green and red.
+      this.settings[i] = defaultSettings(i);
       this.lastGood[i] = null;
       this.swings[i].reset();
       this.swings[i].flaps = 0;
     }
+    this.applyControl();
     this.save();
   }
 
@@ -270,7 +268,8 @@ export class Tracker {
       const home = s.homeX;
       if (this.control === 'hands') s.zone = i === 0 ? { x0: 0, y0: 0, x1: 0.55, y1: 1 } : { x0: 0.45, y0: 0, x1: 1, y1: 1 };
       else if (home !== null) s.zone = { x0: Math.max(0, home - BAND), y0: 0, x1: Math.min(1, home + BAND), y1: 1 };
-      else s.zone = { x0: 0, y0: 0, x1: 1, y1: 1 };
+      // Not clicked yet (built-in colours): each weight is looked for in its own half.
+      else s.zone = i === 0 ? { x0: 0, y0: 0, x1: 0.55, y1: 1 } : { x0: 0.45, y0: 0, x1: 1, y1: 1 };
       this.swings[i].strokes = this.control === 'hands';
     }
   }
@@ -285,17 +284,13 @@ export class Tracker {
 }
 
 function load(): [TrackSettings, TrackSettings] {
-  const out: [TrackSettings, TrackSettings] = [defaultSettings(), defaultSettings()];
+  const out: [TrackSettings, TrackSettings] = [defaultSettings(0), defaultSettings(1)];
   try {
     const raw = localStorage.getItem(STORE);
     if (raw) {
       const saved = JSON.parse(raw);
-      for (const i of [0, 1] as const) out[i] = { ...out[i], ...saved[i] };
-      return out;
+      for (const i of [0, 1] as const) if (saved[i]?.target) out[i] = { ...out[i], ...saved[i] };
     }
-    // Settings from the one weight version become the left weight.
-    const old = localStorage.getItem(OLD_STORE);
-    if (old) out[0] = { ...out[0], ...JSON.parse(old) };
   } catch {
     // fall through to defaults
   }

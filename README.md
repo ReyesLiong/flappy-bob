@@ -23,7 +23,7 @@ Then open http://localhost:5173 in Chrome. Node version is in `.nvmrc` (`fnm use
 | P | Simulated pendulums on or off |
 | W / S | Pull or let out the left simulated string |
 | Up / Down | Pull or let out the right simulated string |
-| C | Camera check: hold each weight still and click it, green (left wing) in the left half and red (right wing) in the right half. The click measures its colour, tolerance and size. `[` and `]` change the tolerance, Backspace forgets both colours, V shows a synthetic test picture |
+| C | Camera check: hold each weight still and click it, green (left wing) in the left half and red (right wing) in the right half. The click measures its colour, tolerance and size. `[` and `]` change the tolerance, Backspace goes back to the built-in colours (the green and red measured from the real weights, used until you click), V shows a synthetic test picture |
 | M | Mute or unmute the sound |
 | R | Back to the title |
 | D | Debug overlay |

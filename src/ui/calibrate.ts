@@ -181,8 +181,8 @@ export function drawCalibration(ctx: Ctx, w: number, h: number, tracker: Tracker
   ctx.fillStyle = INK;
   let hy = view.y + view.h + small;
   const help = [
-    'Hold each weight still and click it: green (left wing) in the left half, red (right wing) in the right half.',
-    '[ and ] tighten or loosen the match.   Backspace forgets both colours.   H: weights or hands.',
+    'Green and red are built in. If one is missed, hold it still and click it: green in the left half, red in the right.',
+    '[ and ] tighten or loosen the match.   Backspace goes back to the built-in colours.   H: weights or hands.',
     'V switches to a synthetic test picture (W/S and arrows up/down pull its strings).   C or Esc goes back.',
   ];
   for (const line of help) {

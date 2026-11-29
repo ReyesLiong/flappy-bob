@@ -1,6 +1,7 @@
 import { PendulumModel } from '../input/sim';
 
-const COLOURS = ['#2fd65a', '#e3262e']; // left weight green, right weight red
+// The same colours as the real weights (see PRESETS in colour.ts), so the built-in colours find them.
+const COLOURS = ['#367365', '#a3493e']; // left weight green, right weight red
 
 /**
  * A fake camera picture: a green and a red weight swinging in front of legs and clutter.
@@ -24,7 +25,7 @@ export class SyntheticCamera {
     ctx.fillStyle = '#2f4470';
     ctx.fillRect(W * 0.36, H * 0.1, W * 0.1, H * 0.75);
     ctx.fillRect(W * 0.52, H * 0.1, W * 0.1, H * 0.75);
-    ctx.fillStyle = '#b3323a';
+    ctx.fillStyle = '#a54a44';
     ctx.fillRect(W * 0.33, 0, W * 0.32, H * 0.12);
     ctx.fillStyle = '#e08a2e';
     ctx.fillRect(W * 0.05, H * 0.55, W * 0.12, H * 0.25);
@@ -47,7 +48,7 @@ export class SyntheticCamera {
       ctx.stroke();
       ctx.fillStyle = COLOURS[i];
       ctx.beginPath();
-      ctx.arc(bx, by, 17, 0, Math.PI * 2);
+      ctx.arc(bx, by, 8, 0, Math.PI * 2);
       ctx.fill();
     }
   }
