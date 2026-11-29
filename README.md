@@ -18,16 +18,19 @@ Then open http://localhost:5173 in Chrome. Node version is in `.nvmrc` (`fnm use
 | Space | Start, flap both wings, fly again after a crash |
 | F / J | Left wing / right wing |
 | 1 / 2 | On the title: Solo (one weight, side view) or Wings (two weights, view from behind) |
+| E | On the title: easy or hard. Until you pick, it is easy when the camera is flying Bob and hard on keys. Best scores are kept apart |
 | H | On the camera check: switch between watching swinging weights and watching hands flap up and down (the no rig fallback) |
 | P | Simulated pendulums on or off |
 | W / S | Pull or let out the left simulated string |
 | Up / Down | Pull or let out the right simulated string |
-| C | Camera check: click the left weight in the left half and the right weight in the right half to pick their colours. `[` and `]` change the tolerance, Backspace forgets both colours, V shows a synthetic test picture |
+| C | Camera check: hold each weight still and click it, green (left wing) in the left half and red (right wing) in the right half. The click measures its colour, tolerance and size. `[` and `]` change the tolerance, Backspace forgets both colours, V shows a synthetic test picture |
 | M | Mute or unmute the sound |
 | R | Back to the title |
 | D | Debug overlay |
 
-State: Wings is the default mode. The tracker follows two weights by colour (green left, pink right) and has been tested on a synthetic picture, not yet on real weights. If the rig fails, the same two colours held in the hands and flapped up and down fly Bob (H on the camera check). Solo is the fallback (git tag `solo-draft-1`). See PLAN.md for the rig and what comes next.
+The weights also work the menus when the camera is on. On the title, swing for 1.5 seconds to start. After a crash, keep swinging for 3 seconds to fly again, or stop the weights and swing them again to restart at once. Stopped weights leave the result on screen.
+
+State: Wings is the default mode. The tracker follows two weights by colour (green left, red right) and has been tested on a synthetic picture, not yet on real weights. If the rig fails, the same two colours held in the hands and flapped up and down fly Bob (H on the camera check). Solo is the fallback (git tag `solo-draft-1`). See PLAN.md for the rig and what comes next.
 
 In Wings, each weight is one wing. In sync, Bob flies straight. Out of sync, he veers away from the faster wing. Both faster climbs. Fly through the hoops.
 

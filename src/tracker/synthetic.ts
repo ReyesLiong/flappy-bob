@@ -1,9 +1,10 @@
 import { PendulumModel } from '../input/sim';
 
-const COLOURS = ['#2fd65a', '#ff3fa4']; // left weight green, right weight pink
+const COLOURS = ['#2fd65a', '#e3262e']; // left weight green, right weight red
 
 /**
- * A fake camera picture: a green and a pink weight swinging in front of legs and clutter.
+ * A fake camera picture: a green and a red weight swinging in front of legs and clutter.
+ * The red jumper is bigger than the red weight and almost the same colour, on purpose.
  * It lets the tracker be tested end to end with no camera and no rig.
  */
 export class SyntheticCamera {

@@ -11,7 +11,7 @@ let overlayData: ImageData | null = null;
 const SLOT_NAME = ['left', 'right'];
 const SLOT_RGB: [number, number, number][] = [
   [80, 255, 120],
-  [255, 110, 190],
+  [255, 90, 80],
 ];
 const SLOT_CSS = SLOT_RGB.map(([r, g, b]) => `rgb(${r}, ${g}, ${b})`);
 
@@ -151,7 +151,7 @@ export function drawCalibration(ctx: Ctx, w: number, h: number, tracker: Tracker
       t
         ? `${sw.flapsPerSec.toFixed(2)} flaps/s   swing ${sw.amp.toFixed(0)} px`
         : `click it in the ${SLOT_NAME[i]} half`,
-      t ? `${blob.found ? `seen, ${blob.count} px, height ${blob.y.toFixed(0)}` : 'not seen'}   hue ${t.h.toFixed(0)} sat ${t.s.toFixed(2)}` : '',
+      t ? `${blob.found ? `seen, ${blob.count} px${blob.moving > 0.04 ? ', moving' : ''}` : 'not seen'}   hue ${t.h.toFixed(0)} +-${tracker.settings[i].hueTol}` : '',
     ];
     for (const line of lines) {
       ctx.fillText(line, rx, ry, w - rx - pad * 0.5);
@@ -162,7 +162,6 @@ export function drawCalibration(ctx: Ctx, w: number, h: number, tracker: Tracker
   ctx.fillStyle = INK;
   for (const line of [
     `watching   ${tracker.control === 'hands' ? 'hands flapping up and down' : 'weights swinging'}`,
-    `tolerance  ${tracker.settings[0].hueTol} degrees of hue`,
     `picture    ${tracker.status}, ${tracker.fps.toFixed(0)} fps`,
   ]) {
     ctx.fillText(line, rx, ry, w - rx - pad * 0.5);
@@ -182,7 +181,7 @@ export function drawCalibration(ctx: Ctx, w: number, h: number, tracker: Tracker
   ctx.fillStyle = INK;
   let hy = view.y + view.h + small;
   const help = [
-    'Click each weight to pick its colour: the left one in the left half, the right one in the right half.',
+    'Hold each weight still and click it: green (left wing) in the left half, red (right wing) in the right half.',
     '[ and ] tighten or loosen the match.   Backspace forgets both colours.   H: weights or hands.',
     'V switches to a synthetic test picture (W/S and arrows up/down pull its strings).   C or Esc goes back.',
   ];

@@ -15,6 +15,8 @@ export interface TrackSettings {
   zone: { x0: number; y0: number; x1: number; y1: number }; // fractions of the frame
   /** Where the weight was clicked, as a fraction of the frame width. The zone is built around it. */
   homeX: number | null;
+  /** How many pixels the weight covered when it was clicked. Patches far from this size score low. */
+  size: number | null;
 }
 
 export interface Blob {
@@ -24,6 +26,8 @@ export interface Blob {
   count: number;
   /** Matching pixels elsewhere in the zone. A big number means the background has this colour too. */
   stray: number;
+  /** Share of the patch that was not there one frame ago, 0 for something still. */
+  moving: number;
 }
 
 export const defaultSettings = (): TrackSettings => ({
@@ -33,6 +37,7 @@ export const defaultSettings = (): TrackSettings => ({
   minPixels: 80,
   zone: { x0: 0, y0: 0, x1: 1, y1: 1 },
   homeX: null,
+  size: null,
 });
 
 export function rgbToHsv(r: number, g: number, b: number): Target {
@@ -80,12 +85,138 @@ export function sampleColour(d: Uint8ClampedArray): Target {
   return rgbToHsv(r / used, g / used, b / used);
 }
 
-const CELL = 16;
+export interface Sample {
+  target: Target;
+  /** Hue tolerance that fits how much this object's own colour varies. */
+  hueTol: number;
+  /** Pixels the object covers, or null if it was too small to measure. */
+  size: number | null;
+}
+
+const GROW = 70; // the object is measured this far around the click, in pixels
 
 /**
- * Marks matching pixels in `mask`, then returns the centre of the densest patch.
- * Scattered matches elsewhere (clothes, the hall) are ignored unless they are denser
- * than the weight itself.
+ * Measures the object under a click. Starting from the clicked patch it spreads over the
+ * touching pixels of the same colour, then reports their average colour, how much the hue
+ * varies across them, and how many there are. An evenly coloured weight gets a tight match,
+ * a patchy one a looser match, so nobody has to guess the tolerance.
+ */
+export function sampleObject(d: Uint8ClampedArray, W: number, H: number, fx: number, fy: number): Sample {
+  const cx = Math.min(W - 5, Math.max(4, Math.round(fx)));
+  const cy = Math.min(H - 5, Math.max(4, Math.round(fy)));
+  const patch = new Uint8ClampedArray(81 * 4);
+  for (let y = 0; y < 9; y++) {
+    for (let x = 0; x < 9; x++) {
+      const i = ((cy - 4 + y) * W + (cx - 4 + x)) * 4;
+      patch.set(d.subarray(i, i + 4), (y * 9 + x) * 4);
+    }
+  }
+  const seed = sampleColour(patch);
+  const fallback: Sample = { target: seed, hueTol: defaultSettings().hueTol, size: null };
+
+  const x0 = Math.max(0, cx - GROW);
+  const x1 = Math.min(W - 1, cx + GROW);
+  const y0 = Math.max(0, cy - GROW);
+  const y1 = Math.min(H - 1, cy + GROW);
+  const bw = x1 - x0 + 1;
+  const bh = y1 - y0 + 1;
+  const hues = new Float32Array(bw * bh).fill(-1); // -1: not this colour
+  const minSat = Math.max(0.2, seed.s - 0.3);
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0; x <= x1; x++) {
+      const i = (y * W + x) * 4;
+      const px = rgbToHsv(d[i], d[i + 1], d[i + 2]);
+      if (px.v < 40 / 255 || px.s < minSat) continue;
+      let dh = Math.abs(px.h - seed.h);
+      if (dh > 180) dh = 360 - dh;
+      if (dh <= 20) hues[(y - y0) * bw + (x - x0)] = px.h;
+    }
+  }
+
+  // Spread outwards from the clicked patch over touching pixels of that colour.
+  const seen = new Uint8Array(bw * bh);
+  const stack: number[] = [];
+  for (let y = cy - 4; y <= cy + 4; y++) {
+    for (let x = cx - 4; x <= cx + 4; x++) {
+      const k = (y - y0) * bw + (x - x0);
+      if (hues[k] >= 0) {
+        seen[k] = 1;
+        stack.push(k);
+      }
+    }
+  }
+  let n = 0;
+  let sumSin = 0;
+  let sumCos = 0;
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  while (stack.length) {
+    const k = stack.pop()!;
+    const x = k % bw;
+    const y = (k - x) / bw;
+    const rad = (hues[k] * Math.PI) / 180;
+    sumSin += Math.sin(rad);
+    sumCos += Math.cos(rad);
+    const i = ((y + y0) * W + (x + x0)) * 4;
+    r += d[i];
+    g += d[i + 1];
+    b += d[i + 2];
+    n++;
+    for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const xx = x + ox;
+      const yy = y + oy;
+      if (xx < 0 || yy < 0 || xx >= bw || yy >= bh) continue;
+      const kk = yy * bw + xx;
+      if (seen[kk] || hues[kk] < 0) continue;
+      seen[kk] = 1;
+      stack.push(kk);
+    }
+  }
+  if (n < 30) return fallback;
+
+  // Hue is an angle (red sits at both 0 and 360), so average it as one.
+  let h = (Math.atan2(sumSin, sumCos) * 180) / Math.PI;
+  if (h < 0) h += 360;
+  const together = Math.min(1, Math.hypot(sumSin, sumCos) / n);
+  const spread = (Math.sqrt(-2 * Math.log(Math.max(together, 1e-6))) * 180) / Math.PI;
+  const mean = rgbToHsv(r / n, g / n, b / n);
+  return {
+    target: { h, s: mean.s, v: mean.v },
+    hueTol: Math.min(20, Math.max(8, Math.round(2.5 * spread + 5))),
+    size: n,
+  };
+}
+
+const CELL = 8;
+const CELL_ON = 3; // matching pixels a cell needs before it can join a patch
+
+// Scratch space, reused every frame.
+let cells = new Uint16Array(0);
+let fresh = new Uint16Array(0);
+let labels = new Int16Array(0);
+let stack = new Int32Array(0);
+
+interface Patch {
+  id: number;
+  n: number;
+  moved: number;
+  x: number;
+  y: number;
+  cx0: number;
+  cy0: number;
+  cx1: number;
+  cy1: number;
+}
+
+/**
+ * Marks matching pixels in `mask`, groups them into separate patches, and returns the centre of
+ * the patch most likely to be the weight. A patch scores well for being the size the weight was
+ * when it was clicked, for moving (the weight swings, the room does not), and for being near
+ * `near`, where the weight was last seen. So a jumper, a face or a poster of the same colour
+ * loses to the weight even when it is bigger.
+ *
+ * `prev` is last frame's mask. `hold` is how strongly to stay near `near`, 0 to 1.
  */
 export function findBlob(
   d: Uint8ClampedArray,
@@ -93,15 +224,26 @@ export function findBlob(
   H: number,
   s: TrackSettings,
   mask: Uint8Array,
+  prev: Uint8Array,
+  near: { x: number; y: number } | null = null,
+  hold = 0.75,
 ): Blob {
   mask.fill(0);
-  const none: Blob = { found: false, x: 0, y: 0, count: 0, stray: 0 };
+  const none: Blob = { found: false, x: 0, y: 0, count: 0, stray: 0, moving: 0 };
   const t = s.target;
   if (!t) return none;
 
   const cw = Math.ceil(W / CELL);
   const ch = Math.ceil(H / CELL);
-  const cells = new Uint16Array(cw * ch);
+  if (cells.length !== cw * ch) {
+    cells = new Uint16Array(cw * ch);
+    fresh = new Uint16Array(cw * ch);
+    labels = new Int16Array(cw * ch);
+    stack = new Int32Array(cw * ch);
+  }
+  cells.fill(0);
+  fresh.fill(0);
+  labels.fill(0);
   const x0 = Math.max(0, Math.floor(s.zone.x0 * W));
   const x1 = Math.min(W, Math.ceil(s.zone.x1 * W));
   const y0 = Math.max(0, Math.floor(s.zone.y0 * H));
@@ -131,61 +273,98 @@ export function findBlob(
       let dh = Math.abs(h - t.h);
       if (dh > 180) dh = 360 - dh;
       if (dh > s.hueTol) continue;
-      mask[y * W + x] = 1;
+      const p = y * W + x;
+      mask[p] = 1;
       total++;
-      cells[(y >> 4) * cw + (x >> 4)]++;
+      const c = Math.floor(y / CELL) * cw + Math.floor(x / CELL);
+      cells[c]++;
+      if (!prev[p]) fresh[c]++;
     }
   }
+  none.stray = total;
 
-  // Densest 3 by 3 block of cells.
-  let best = 0;
-  let bestCx = 0;
-  let bestCy = 0;
-  for (let cy = 0; cy < ch; cy++) {
-    for (let cx = 0; cx < cw; cx++) {
-      if (!cells[cy * cw + cx]) continue;
-      let sum = 0;
-      let sx = 0;
-      let sy = 0;
+  // Group touching cells into patches.
+  const patches: Patch[] = [];
+  for (let start = 0; start < cw * ch; start++) {
+    if (cells[start] < CELL_ON || labels[start]) continue;
+    const id = patches.length + 1;
+    const p: Patch = { id, n: 0, moved: 0, x: 0, y: 0, cx0: cw, cy0: ch, cx1: 0, cy1: 0 };
+    let top = 0;
+    stack[top++] = start;
+    labels[start] = id;
+    while (top) {
+      const c = stack[--top];
+      const cx = c % cw;
+      const cy = (c - cx) / cw;
+      const k = cells[c];
+      p.n += k;
+      p.moved += fresh[c];
+      p.x += k * (cx + 0.5) * CELL;
+      p.y += k * (cy + 0.5) * CELL;
+      if (cx < p.cx0) p.cx0 = cx;
+      if (cx > p.cx1) p.cx1 = cx;
+      if (cy < p.cy0) p.cy0 = cy;
+      if (cy > p.cy1) p.cy1 = cy;
       for (let oy = -1; oy <= 1; oy++) {
         for (let ox = -1; ox <= 1; ox++) {
           const xx = cx + ox;
           const yy = cy + oy;
           if (xx < 0 || yy < 0 || xx >= cw || yy >= ch) continue;
-          const c = cells[yy * cw + xx];
-          sum += c;
-          sx += c * (xx + 0.5) * CELL;
-          sy += c * (yy + 0.5) * CELL;
+          const cc = yy * cw + xx;
+          if (cells[cc] < CELL_ON || labels[cc]) continue;
+          labels[cc] = id;
+          stack[top++] = cc;
         }
       }
-      if (sum > best) {
-        best = sum;
-        bestCx = sx / sum;
-        bestCy = sy / sum;
-      }
+    }
+    p.x /= p.n;
+    p.y /= p.n;
+    patches.push(p);
+  }
+
+  // Pick the patch that looks most like the weight.
+  const minPixels = s.size ? Math.max(30, s.size * 0.15) : s.minPixels;
+  let best: Patch | null = null;
+  let bestScore = 0;
+  for (const p of patches) {
+    if (p.n < minPixels) continue;
+    let score: number;
+    if (s.size) {
+      const ratio = p.n / s.size;
+      if (ratio > 6) continue; // far too big to be the weight
+      // A moving weight blurs and loses pixels, so too small costs less than too big.
+      score = ratio < 1 ? Math.sqrt(ratio) : 1 / ratio;
+    } else {
+      score = p.n; // size unknown (settings from before sizes were stored): biggest wins
+    }
+    score *= 1 + Math.min(1, p.moved / p.n / 0.08);
+    if (near) {
+      const dist = Math.hypot(p.x - near.x, p.y - near.y);
+      score *= 1 - hold + hold / (1 + (dist / 60) ** 2);
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = p;
     }
   }
-  none.stray = total;
-  if (best < s.minPixels) return none;
+  if (!best) return none;
 
-  // Exact centre of the matching pixels around that block.
-  const rad = Math.min(120, Math.max(24, Math.sqrt(best) * 1.5));
-  const wx0 = Math.max(x0, Math.floor(bestCx - rad));
-  const wx1 = Math.min(x1, Math.ceil(bestCx + rad));
-  const wy0 = Math.max(y0, Math.floor(bestCy - rad));
-  const wy1 = Math.min(y1, Math.ceil(bestCy + rad));
+  // Exact centre of that patch's pixels.
   let n = 0;
   let sumX = 0;
   let sumY = 0;
-  for (let y = wy0; y < wy1; y++) {
-    for (let x = wx0; x < wx1; x++) {
-      if (mask[y * W + x]) {
+  const px1 = Math.min(W, (best.cx1 + 1) * CELL);
+  const py1 = Math.min(H, (best.cy1 + 1) * CELL);
+  for (let y = best.cy0 * CELL; y < py1; y++) {
+    const row = Math.floor(y / CELL) * cw;
+    for (let x = best.cx0 * CELL; x < px1; x++) {
+      if (mask[y * W + x] && labels[row + Math.floor(x / CELL)] === best.id) {
         n++;
         sumX += x;
         sumY += y;
       }
     }
   }
-  if (n < s.minPixels) return none;
-  return { found: true, x: sumX / n + 0.5, y: sumY / n + 0.5, count: n, stray: total - n };
+  if (n === 0) return none;
+  return { found: true, x: sumX / n + 0.5, y: sumY / n + 0.5, count: n, stray: total - n, moving: best.moved / best.n };
 }

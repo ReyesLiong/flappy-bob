@@ -47,7 +47,7 @@ const C = {
   red: '#e8453c',
   green: '#3c9a3c',
   left: '#35c24a', // the left weight is green
-  right: '#f0568c', // the right weight is pink
+  right: '#e8453c', // the right weight is red
   title: '#ffd84a',
 };
 
@@ -919,7 +919,7 @@ const CARD_DELAY = { floor: 0.9, hoop: 1.4, rim: 1.45, obstacle: 1.45 };
 const wfx = new PixFx();
 const wstate = { lastPass: -10, lastPhase: 'ready', lastWing: [0, 0], crashX: 0, crashY: 0.5, dir: 1, trailAt: 0, late: false, landed: false };
 
-export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bus: InputBus, best: number) {
+export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bus: InputBus, best: number, menu: Menu = NO_MENU) {
   const W = begin(w, h);
   const H = LH;
   const cx = W / 2;
@@ -1134,7 +1134,7 @@ export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bu
     txt('BOTH FASTER: CLIMB', cx, H - 22, 1, C.panelEdge, null);
   }
   if (game.phase === 'crashed')
-    drawCrashPanel(W, H, game.crashedFor, String(game.threaded), game.reason, game.threaded >= best && game.threaded > 0, `BEST ${best}`, `${game.syncPercent} PERCENT IN SYNC`, game.headline, CARD_DELAY[game.crashKind ?? 'floor']);
+    drawCrashPanel(W, H, game.crashedFor, String(game.threaded), game.reason, game.threaded >= best && game.threaded > 0, `BEST ${best}`, `${game.syncPercent} PERCENT IN SYNC`, game.headline, CARD_DELAY[game.crashKind ?? 'floor'], menu);
 
   if (wfx.flash > 0) {
     b.fillStyle = 'rgba(255, 255, 255, 0.85)';
@@ -1144,7 +1144,29 @@ export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bu
 }
 
 /** The result card. It waits a moment after the crash, then slides up with a small overshoot. */
-function drawCrashPanel(W: number, H: number, since: number, score: string, reason: string, record: boolean, bestLine: string, extra = '', headline = 'CRASH!', delay = 0.3) {
+/** What the weights are doing on a menu: whether the camera is driving, and how far a hold has got. */
+export interface Menu {
+  camera: boolean;
+  hands: boolean;
+  /** 0 to 1: how far through the swing-to-start or swing-to-fly-again hold. */
+  hold: number;
+}
+const NO_MENU: Menu = { camera: false, hands: false, hold: 0 };
+
+/** A prompt for the weights, with a bar that fills while they keep swinging. */
+function holdPrompt(cx: number, y: number, label: string, hold: number, blink: boolean) {
+  if (hold > 0 || blink) txt(label, cx, y, 1, C.white);
+  if (hold <= 0) return;
+  const bw = 90;
+  const bx = Math.round(cx - bw / 2);
+  roundRect(bx - 1, y + 7, bw + 2, 7, 1, C.ink);
+  b.fillStyle = C.cream;
+  b.fillRect(bx, y + 8, bw, 5);
+  b.fillStyle = C.left;
+  b.fillRect(bx, y + 8, Math.round(bw * clamp(hold, 0, 1)), 5);
+}
+
+function drawCrashPanel(W: number, H: number, since: number, score: string, reason: string, record: boolean, bestLine: string, extra = '', headline = 'CRASH!', delay = 0.3, menu: Menu = NO_MENU) {
   // The headline slams in on the hit: huge for a moment, rattling, then settled.
   const size = since < 0.07 ? 6 : since < 0.14 ? 5 : 4;
   const rattle = since < 0.3 ? Math.round((rnd() * 2 - 1) * 2) : 0;
@@ -1174,7 +1196,12 @@ function drawCrashPanel(W: number, H: number, since: number, score: string, reas
     roundRect(bx, by, 26, 9, 1, C.red);
     txt('NEW', bx + 13, by + 5, 1, C.white, null);
   }
-  if (since > delay + 0.5 && Math.floor(since * 2.5) % 2 === 0) txt('SPACE: FLY AGAIN   R: TITLE', cx, top + 82 + more, 1, C.white);
+  const blink = Math.floor(since * 2.5) % 2 === 0;
+  if (menu.camera && since > 2.5) {
+    // The weights can restart: keep swinging to fill the bar, or stop them and swing again.
+    const label = menu.hold > 0 ? 'KEEP GOING TO FLY AGAIN' : menu.hands ? 'FLAP TO FLY AGAIN' : 'SWING TO FLY AGAIN';
+    holdPrompt(cx, top + 82 + more, label, menu.hold, blink);
+  } else if (since > delay + 0.5 && blink) txt('SPACE: FLY AGAIN   R: TITLE', cx, top + 82 + more, 1, C.white);
 }
 
 // ---------- Solo, side view ----------
@@ -1225,7 +1252,7 @@ function massStack(x: number, w: number, y0: number, y1: number, fromTop: boolea
   txt('100G', x, capTop + capH / 2, 1, C.ink, null);
 }
 
-export function drawSoloPixel(ctx: B, w: number, h: number, game: Game, bus: InputBus, best: number) {
+export function drawSoloPixel(ctx: B, w: number, h: number, game: Game, bus: InputBus, best: number, menu: Menu = NO_MENU) {
   const W = begin(w, h);
   const H = LH;
   // World scale: the play area sits above the ground strip, so one screen height is S pixels.
@@ -1345,7 +1372,7 @@ export function drawSoloPixel(ctx: B, w: number, h: number, game: Game, bus: Inp
     txt('FASTER: CLIMB   SLOWER: SINK', cx, floorY - 21, 1, C.panelEdge, null);
   }
   if (game.phase === 'crashed')
-    drawCrashPanel(W, H, game.crashedFor, `${game.metres.toFixed(1)}M`, game.reason, game.metres >= best && game.metres > 0, `BEST ${best.toFixed(1)}M`, '', game.headline, CARD_DELAY[game.crashKind ?? 'floor']);
+    drawCrashPanel(W, H, game.crashedFor, `${game.metres.toFixed(1)}M`, game.reason, game.metres >= best && game.metres > 0, `BEST ${best.toFixed(1)}M`, '', game.headline, CARD_DELAY[game.crashKind ?? 'floor'], menu);
 
   if (sfx.flash > 0) {
     b.fillStyle = 'rgba(255, 255, 255, 0.85)';
@@ -1356,7 +1383,7 @@ export function drawSoloPixel(ctx: B, w: number, h: number, game: Game, bus: Inp
 
 // ---------- Title ----------
 
-export function drawTitlePixel(ctx: B, w: number, h: number, time: number, mode: 'solo' | 'wings', simOn: boolean, cameraOn: boolean) {
+export function drawTitlePixel(ctx: B, w: number, h: number, time: number, mode: 'solo' | 'wings', simOn: boolean, cameraOn: boolean, difficulty: 'easy' | 'hard' = 'hard', menu: Menu = NO_MENU) {
   const W = begin(w, h);
   const H = LH;
   const S = Math.round(H * 0.84);
@@ -1390,9 +1417,14 @@ export function drawTitlePixel(ctx: B, w: number, h: number, time: number, mode:
     txt(m.line, bx, 164, 1, on ? C.ink : '#7a6a54', null);
   });
 
-  if (Math.floor(time * 2.5) % 2 === 0) txt('PRESS SPACE', cx, 187, 2, C.white);
+  const blink = Math.floor(time * 2.5) % 2 === 0;
+  if (menu.camera) {
+    // The weights start the game: swing them and the bar fills.
+    if (menu.hold > 0 || blink) txt(menu.hands ? 'FLAP TO START' : 'SWING TO START', cx, 181, 2, C.white);
+    holdPrompt(cx, 186, '', menu.hold, false);
+  } else if (blink) txt('PRESS SPACE', cx, 187, 2, C.white);
   const input = cameraOn ? 'CAMERA ON' : simOn ? 'SIM PENDULUMS' : 'KEYBOARD';
-  txt(`LOOK: PIXEL   N: NEXT LOOK   INPUT: ${input}`, cx, floorY + 20, 1, C.cream, C.soilDark);
+  txt(`E: ${difficulty === 'easy' ? 'EASY' : 'HARD'}   INPUT: ${input}`, cx, floorY + 20, 1, C.cream, C.soilDark);
   txt('P SIM  W/S LEFT  UP/DOWN RIGHT  C CAMERA  M MUTE  D DEBUG', cx, floorY + 31, 1, C.cream, C.soilDark);
   present(ctx, w, h, 0);
 }

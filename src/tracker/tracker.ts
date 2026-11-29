@@ -1,6 +1,6 @@
 import type { InputBus, Wing } from '../input/bus';
 
-import { defaultSettings, findBlob, sampleColour, type Blob, type TrackSettings } from './colour';
+import { defaultSettings, findBlob, sampleObject, type Blob, type TrackSettings } from './colour';
 import { SwingDetector } from './swing';
 import { SyntheticCamera } from './synthetic';
 
@@ -10,7 +10,7 @@ const STORE = 'flappybob.tracker.v2';
 const OLD_STORE = 'flappybob.tracker.v1';
 const CONTROL = 'flappybob.control';
 const WINGS: [Wing, Wing] = ['left', 'right'];
-const noBlob = (): Blob => ({ found: false, x: 0, y: 0, count: 0, stray: 0 });
+const noBlob = (): Blob => ({ found: false, x: 0, y: 0, count: 0, stray: 0, moving: 0 });
 const JUMP_PX = 150; // further than a weight can travel in one frame
 const BAND = 0.2; // a swinging weight is only looked for this far either side of where it was clicked
 
@@ -21,13 +21,15 @@ export type TrackerStatus = 'off' | 'starting' | 'camera' | 'synthetic' | 'error
 
 /**
  * Camera frames in, weight positions and flap events out.
- * Two weights, told apart by colour: slot 0 is the left wing, slot 1 the right wing.
+ * Two weights, told apart by colour: slot 0 is the left wing (green), slot 1 the right wing (red).
  */
 export class Tracker {
   readonly W = W;
   readonly H = H;
   frame = document.createElement('canvas');
   masks: [Uint8Array, Uint8Array] = [new Uint8Array(W * H), new Uint8Array(W * H)];
+  /** Last frame's masks, so a patch that moves can be told from one that does not. */
+  private prevMasks: [Uint8Array, Uint8Array] = [new Uint8Array(W * H), new Uint8Array(W * H)];
   settings: [TrackSettings, TrackSettings] = load();
   status: TrackerStatus = 'off';
   error = '';
@@ -154,8 +156,14 @@ export class Tracker {
         continue;
       }
       img ??= this.ctx.getImageData(0, 0, W, H);
-      const blob = findBlob(img.data, W, H, settings, this.masks[i]);
       const swing = this.swings[i];
+      const spare = this.prevMasks[i];
+      this.prevMasks[i] = this.masks[i];
+      this.masks[i] = spare;
+      // While the weight is swinging, stay close to it. While it hangs still, loosen the hold,
+      // so a weight that starts moving somewhere else can take over from a still lookalike.
+      const hold = swing.amp >= swing.minAmp ? 0.75 : 0.4;
+      const blob = findBlob(img.data, W, H, settings, this.masks[i], this.prevMasks[i], this.lastGood[i], hold);
       // A sudden leap across the picture is far more likely to be something else of the same
       // colour than the weight. Ignore it unless it stays there.
       const was = this.lastGood[i];
@@ -191,9 +199,12 @@ export class Tracker {
    */
   sampleAt(fx: number, fy: number) {
     const i = fx < W / 2 ? 0 : 1;
-    const x = Math.min(W - 9, Math.max(0, Math.round(fx) - 4));
-    const y = Math.min(H - 9, Math.max(0, Math.round(fy) - 4));
-    this.settings[i].target = sampleColour(this.ctx.getImageData(x, y, 9, 9).data);
+    // Measure the whole object under the click: its colour, how much that colour varies
+    // (which sets the tolerance) and its size (which rules out bigger and smaller lookalikes).
+    const sample = sampleObject(this.ctx.getImageData(0, 0, W, H).data, W, H, fx, fy);
+    this.settings[i].target = sample.target;
+    this.settings[i].hueTol = sample.hueTol;
+    this.settings[i].size = sample.size;
     this.settings[i].homeX = fx / W;
     this.swings[i].reset();
     this.swings[i].flaps = 0;
@@ -207,6 +218,7 @@ export class Tracker {
     for (const i of [0, 1] as const) {
       this.settings[i].target = null;
       this.settings[i].homeX = null;
+      this.settings[i].size = null;
       this.lastGood[i] = null;
       this.swings[i].reset();
       this.swings[i].flaps = 0;
