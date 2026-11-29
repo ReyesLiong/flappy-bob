@@ -193,6 +193,13 @@ export class WingsGame {
       this.vy += (config.gravity - config.drag * this.vy) * dt;
       this.y += this.vy * dt;
     }
+    // Early on, a nudge towards the middle of the next hoop. It fades out as the game gets harder.
+    const next = this.hoops.find((h) => !h.done);
+    const help = wc.assist * (1 - clamp(this.threaded / wc.rampHoops, 0, 1));
+    if (next && help > 0) {
+      this.vx += help * (next.x - this.x) * dt;
+      if (!wc.flat) this.vy += help * (next.y - this.y) * dt;
+    }
     this.vx += (-wc.dragX * this.vx - wc.centre * this.x) * dt;
     this.x += this.vx * dt;
     this.lean += (this.vx - this.lean) * Math.min(1, dt * 3);

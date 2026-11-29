@@ -58,6 +58,9 @@ export const wingsConfig = {
   hoopYMax: 0.7,
   hoopYStep: 0.18, // at full difficulty
   rampHoops: 25, // hoops until full difficulty
+  // A helping hand: Bob is drawn towards the middle of the next hoop, like a spring of this
+  // strength. Full at the start, fading to nothing at full difficulty.
+  assist: 2,
   easeStart: 0.35, // share of the full range and steps that the first hoops use
   /** Bob holds his height by himself and every hoop is level. Off in the normal game, kept for tuning. */
   flat: false,

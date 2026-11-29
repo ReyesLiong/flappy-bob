@@ -29,6 +29,7 @@ let screen: Screen = 'title';
 // Solo is no longer offered on the title. Its code stays (git tag solo-draft-1 is the fallback).
 let mode: Mode = 'wings';
 let debug = false;
+let paused = false; // the PAUSE button during a flight
 let simOn = false;
 const held = new Set<string>();
 
@@ -135,7 +136,7 @@ bus.onFlap((e) => {
     if (e.source === 'keyboard' && e.wing === 'both') startPlay();
     return;
   }
-  if (screen !== 'play') return;
+  if (screen !== 'play' || paused) return;
   // Solo flies on one weight. If both colours are set, the left weight is the one.
   if (mode === 'solo' && e.source === 'tracker' && e.wing === 'right' && tracker.settings[0].target) return;
   const g = current();
@@ -162,6 +163,7 @@ function startPlay() {
 
 /** New attempt: reset the game and put the simulated strings back to the hover length, in step. */
 function fresh() {
+  paused = false;
   menuHold = 0;
   stilled = false;
   current().reset();
@@ -221,6 +223,7 @@ window.addEventListener('keydown', (e) => {
       sound.toggleMute();
       break;
     case 'KeyR':
+      paused = false;
       if (tutorial) endTutorial(false, false);
       current().reset();
       screen = 'title';
@@ -283,6 +286,12 @@ canvas.addEventListener('click', (e) => {
     }
     return;
   }
+  if (screen === 'play' && mode === 'wings') {
+    const hit = titleHit(e.clientX, e.clientY, cssH);
+    if (hit === 'pause') paused = !paused;
+    else if (hit === 'restart') fresh();
+    return;
+  }
   if (screen !== 'calibrate' || !tracker.running) return;
   const p = previewPoint(e.clientX, e.clientY, tracker);
   if (p) tracker.sampleAt(p.x, p.y);
@@ -335,7 +344,7 @@ function frame(now: number) {
   }
   tracker.update(now, dt, pullL, pullR);
   const camera = cameraFlies();
-  const menu = { camera, hands: tracker.control === 'hands', hold: camera ? menuStep(dt) : 0 };
+  const menu = { camera, hands: tracker.control === 'hands', hold: camera && !paused ? menuStep(dt) : 0 };
 
   if (screen === 'play' && mode === 'solo') {
     const wasFlying = game.phase === 'flying';
@@ -348,14 +357,14 @@ function frame(now: number) {
   } else if (screen === 'play') {
     const wasFlying = wings.phase === 'flying';
     const threadedBefore = wings.threaded;
-    advance(wings, dt);
+    if (!paused) advance(wings, dt);
     if (wings.threaded > threadedBefore) sound.hoop(wings.passBullseye);
     if (wasFlying && wings.phase === 'crashed') sound.crash(wings.crashKind ?? 'floor');
     if (wasFlying && wings.phase === 'crashed' && wings.threaded > best('wings')) {
       localStorage.setItem(bestKey('wings'), String(wings.threaded));
     }
-    const coach = tutorial ? tutorialStep(dt, menu.hands) : null;
-    drawWingsPixel(ctx, cssW, cssH, wings, bus, best('wings'), menu, tutorial ? coach : null);
+    const coach = tutorial ? tutorialStep(paused ? 0 : dt, menu.hands) : null;
+    drawWingsPixel(ctx, cssW, cssH, wings, bus, best('wings'), menu, tutorial ? coach : null, paused);
   } else if (screen === 'calibrate') {
     const truth: [number, number] | null =
       tracker.status === 'synthetic' ? [tracker.synth.models[0].crossings, tracker.synth.models[1].crossings] : null;

@@ -929,7 +929,7 @@ export interface Coach {
   progress: number;
 }
 
-export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bus: InputBus, best: number, menu: Menu = NO_MENU, coach: Coach | null = null) {
+export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bus: InputBus, best: number, menu: Menu = NO_MENU, coach: Coach | null = null, paused = false) {
   const W = begin(w, h);
   const H = LH;
   const cx = W / 2;
@@ -1162,6 +1162,23 @@ export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bu
   if (wfx.flash > 0) {
     b.fillStyle = 'rgba(255, 255, 255, 0.85)';
     b.fillRect(0, 0, W, H);
+  }
+
+  // Pause and restart, small, one in each bottom corner.
+  titleButtons.length = 0;
+  const bw2 = 50;
+  const by2 = H - 19;
+  button(5, by2, bw2, 15, paused);
+  txt(paused ? 'RESUME' : 'PAUSE', 5 + bw2 / 2, by2 + 6, 1, C.ink, null);
+  titleButtons.push({ id: 'pause', x: 5, y: by2, w: bw2, h: 15 });
+  button(W - 5 - bw2, by2, bw2, 15, false);
+  txt('RESTART', W - 5 - bw2 / 2, by2 + 6, 1, C.ink, null);
+  titleButtons.push({ id: 'restart', x: W - 5 - bw2, y: by2, w: bw2, h: 15 });
+  if (paused) {
+    b.fillStyle = 'rgba(43, 29, 20, 0.45)';
+    b.fillRect(0, 76, W, H - 76 - 24);
+    bigTxt('PAUSED', cx, cy, 4, C.white);
+    txt('CLICK RESUME TO CARRY ON', cx, cy + 24, 1, C.white);
   }
   present(ctx, w, h, wfx.shake, wfx.punch);
 }
@@ -1407,7 +1424,7 @@ export function drawSoloPixel(ctx: B, w: number, h: number, game: Game, bus: Inp
 // ---------- Title ----------
 
 /** Where the title's buttons were last drawn, in buffer pixels, so a click can find them. */
-export type TitleButton = 'play' | 'mode' | 'camera';
+export type TitleButton = 'play' | 'mode' | 'camera' | 'pause' | 'restart';
 const titleButtons: { id: TitleButton; x: number; y: number; w: number; h: number }[] = [];
 
 /** Which title button is under a click at page position px, py, if any. h is the page height. */
