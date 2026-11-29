@@ -28,8 +28,10 @@ export class Tracker {
   readonly H = H;
   frame = document.createElement('canvas');
   masks: [Uint8Array, Uint8Array] = [new Uint8Array(W * H), new Uint8Array(W * H)];
-  /** Last frame's masks, so a patch that moves can be told from one that does not. */
-  private prevMasks: [Uint8Array, Uint8Array] = [new Uint8Array(W * H), new Uint8Array(W * H)];
+  /** The previous camera frame, so a patch that moves can be told from one that does not. */
+  private lastImage = new Uint8ClampedArray(W * H * 4);
+  private haveLast = false;
+  private lastSum = 0;
   settings: [TrackSettings, TrackSettings] = load();
   status: TrackerStatus = 'off';
   error = '';
@@ -139,13 +141,24 @@ export class Tracker {
       this.ctx.drawImage(v, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, W, H);
       this.ctx.restore();
     }
+    const img = this.ctx.getImageData(0, 0, W, H);
+    if (this.status === 'camera') {
+      // The page draws 60 times a second but the camera sends 30 pictures or fewer, so the same
+      // picture often arrives twice. Reading it twice hides movement and lets one wild reading
+      // count as two, so a repeat is skipped. Camera noise means two real pictures never match.
+      const d = img.data;
+      let sum = 0;
+      for (let k = 0; k < d.length; k += 148) sum = (Math.imul(sum, 31) + d[k] + d[k + 1] * 3 + d[k + 2] * 7) | 0;
+      if (sum === this.lastSum) return;
+      this.lastSum = sum;
+    }
     if (this.lastFrameAt) {
       const inst = 1000 / Math.max(1, now - this.lastFrameAt);
       this.fps = this.fps ? this.fps * 0.9 + inst * 0.1 : inst;
     }
     this.lastFrameAt = now;
 
-    let img: ImageData | null = null;
+    const last = this.haveLast ? this.lastImage : null;
     for (const i of [0, 1] as const) {
       const b = this.bus.bobs[i];
       const settings = this.settings[i];
@@ -155,15 +168,11 @@ export class Tracker {
         if (b.source === 'tracker') b.active = false;
         continue;
       }
-      img ??= this.ctx.getImageData(0, 0, W, H);
       const swing = this.swings[i];
-      const spare = this.prevMasks[i];
-      this.prevMasks[i] = this.masks[i];
-      this.masks[i] = spare;
       // While the weight is swinging, stay close to it. While it hangs still, loosen the hold,
       // so a weight that starts moving somewhere else can take over from a still lookalike.
       const hold = swing.amp >= swing.minAmp ? 0.75 : 0.4;
-      const blob = findBlob(img.data, W, H, settings, this.masks[i], this.prevMasks[i], this.lastGood[i], hold);
+      const blob = findBlob(img.data, W, H, settings, this.masks[i], last, this.lastGood[i], hold);
       // A sudden leap across the picture is far more likely to be something else of the same
       // colour than the weight. Ignore it unless it stays there.
       const was = this.lastGood[i];
@@ -191,6 +200,8 @@ export class Tracker {
       b.swing = swing.norm;
       b.flapsPerSec = swing.flapsPerSec;
     }
+    this.lastImage.set(img.data);
+    this.haveLast = true;
   }
 
   /**
@@ -205,6 +216,7 @@ export class Tracker {
     this.settings[i].target = sample.target;
     this.settings[i].hueTol = sample.hueTol;
     this.settings[i].size = sample.size;
+    this.settings[i].satMin = sample.satMin;
     this.settings[i].homeX = fx / W;
     this.swings[i].reset();
     this.swings[i].flaps = 0;
@@ -219,6 +231,7 @@ export class Tracker {
       this.settings[i].target = null;
       this.settings[i].homeX = null;
       this.settings[i].size = null;
+      this.settings[i].satMin = null;
       this.lastGood[i] = null;
       this.swings[i].reset();
       this.swings[i].flaps = 0;

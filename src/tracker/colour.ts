@@ -17,6 +17,8 @@ export interface TrackSettings {
   homeX: number | null;
   /** How many pixels the weight covered when it was clicked. Patches far from this size score low. */
   size: number | null;
+  /** Least colourful a pixel may be (0..1), fitted to the room at the click. Null: a share of the weight's own. */
+  satMin: number | null;
 }
 
 export interface Blob {
@@ -26,7 +28,7 @@ export interface Blob {
   count: number;
   /** Matching pixels elsewhere in the zone. A big number means the background has this colour too. */
   stray: number;
-  /** Share of the patch that was not there one frame ago, 0 for something still. */
+  /** Share of the patch whose pixels changed since the last camera frame, 0 for something still. */
   moving: number;
 }
 
@@ -38,6 +40,7 @@ export const defaultSettings = (): TrackSettings => ({
   zone: { x0: 0, y0: 0, x1: 1, y1: 1 },
   homeX: null,
   size: null,
+  satMin: null,
 });
 
 export function rgbToHsv(r: number, g: number, b: number): Target {
@@ -91,6 +94,8 @@ export interface Sample {
   hueTol: number;
   /** Pixels the object covers, or null if it was too small to measure. */
   size: number | null;
+  /** Colourfulness floor that keeps the object and drops the room, or null if not measured. */
+  satMin: number | null;
 }
 
 const GROW = 70; // the object is measured this far around the click, in pixels
@@ -112,7 +117,7 @@ export function sampleObject(d: Uint8ClampedArray, W: number, H: number, fx: num
     }
   }
   const seed = sampleColour(patch);
-  const fallback: Sample = { target: seed, hueTol: defaultSettings().hueTol, size: null };
+  const fallback: Sample = { target: seed, hueTol: defaultSettings().hueTol, size: null, satMin: null };
 
   const x0 = Math.max(0, cx - GROW);
   const x1 = Math.min(W - 1, cx + GROW);
@@ -121,7 +126,7 @@ export function sampleObject(d: Uint8ClampedArray, W: number, H: number, fx: num
   const bw = x1 - x0 + 1;
   const bh = y1 - y0 + 1;
   const hues = new Float32Array(bw * bh).fill(-1); // -1: not this colour
-  const minSat = Math.max(0.2, seed.s - 0.3);
+  const minSat = Math.max(0.2, seed.s * SAT_KEEP);
   for (let y = y0; y <= y1; y++) {
     for (let x = x0; x <= x1; x++) {
       const i = (y * W + x) * 4;
@@ -151,6 +156,7 @@ export function sampleObject(d: Uint8ClampedArray, W: number, H: number, fx: num
   let r = 0;
   let g = 0;
   let b = 0;
+  const objSat = new Uint32Array(101); // how colourful the object's pixels are, in hundredths
   while (stack.length) {
     const k = stack.pop()!;
     const x = k % bw;
@@ -163,6 +169,9 @@ export function sampleObject(d: Uint8ClampedArray, W: number, H: number, fx: num
     g += d[i + 1];
     b += d[i + 2];
     n++;
+    seen[k] = 2; // part of the object, not just queued
+    const mx = Math.max(d[i], d[i + 1], d[i + 2]);
+    objSat[Math.round(((mx - Math.min(d[i], d[i + 1], d[i + 2])) / mx) * 100)]++;
     for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const xx = x + ox;
       const yy = y + oy;
@@ -181,17 +190,57 @@ export function sampleObject(d: Uint8ClampedArray, W: number, H: number, fx: num
   const together = Math.min(1, Math.hypot(sumSin, sumCos) / n);
   const spread = (Math.sqrt(-2 * Math.log(Math.max(together, 1e-6))) * 180) / Math.PI;
   const mean = rgbToHsv(r / n, g / n, b / n);
+  const hueTol = Math.min(20, Math.max(8, Math.round(2.5 * spread + 5)));
+
+  // Fit the colourfulness floor to this room. Everything of this hue that is not the clicked
+  // object is clutter (wallpaper, skin, a chair). Raise the floor from the usual share of the
+  // weight's own colourfulness until the clutter left is under half the weight's size, but never
+  // so high that the weight loses more than a fifth of its own pixels. If no floor does it
+  // (a lookalike as colourful as the weight), keep the usual one: size and movement decide then.
+  const roomSat = new Uint32Array(101);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (x >= x0 && x <= x1 && y >= y0 && y <= y1 && seen[(y - y0) * bw + (x - x0)] === 2) continue;
+      const i = (y * W + x) * 4;
+      const px = rgbToHsv(d[i], d[i + 1], d[i + 2]);
+      if (px.v < 40 / 255) continue;
+      let dh = Math.abs(px.h - h);
+      if (dh > 180) dh = 360 - dh;
+      if (dh <= hueTol) roomSat[Math.round(px.s * 100)]++;
+    }
+  }
+  const usual = Math.round(Math.max(0.2, mean.s * SAT_KEEP) * 100);
+  let below = 0;
+  let cap = 0; // the floor that would cost the object a fifth of its pixels
+  while (cap < 100 && below + objSat[cap] <= n * 0.2) below += objSat[cap++];
+  let clutter = 0;
+  for (let k = 100; k >= usual; k--) clutter += roomSat[k];
+  let floor = usual;
+  while (floor < cap && clutter > n * 0.5) clutter -= roomSat[floor++];
+  if (clutter > n * 0.5) floor = usual;
+  let size = 0;
+  for (let k = floor; k <= 100; k++) size += objSat[k];
+
   return {
     target: { h, s: mean.s, v: mean.v },
-    hueTol: Math.min(20, Math.max(8, Math.round(2.5 * spread + 5))),
-    size: n,
+    hueTol,
+    size: size >= 30 ? size : n,
+    satMin: floor / 100,
   };
 }
 
 const CELL = 8;
 const CELL_ON = 3; // matching pixels a cell needs before it can join a patch
+/**
+ * A pixel must be at least this share as colourful as the weight was when clicked. Measured on
+ * the real camera: pink wallpaper and skin share red's hue but sit at 0.2 to 0.4, the tape at 0.64.
+ */
+const SAT_KEEP = 0.7;
+const SOLID = 5; // of a pixel's 8 neighbours, how many must match too. Speckle fails, a weight passes
+const CHANGED = 60; // red + green + blue change since the last frame that counts as movement
 
 // Scratch space, reused every frame.
+let raw = new Uint8Array(0);
 let cells = new Uint16Array(0);
 let fresh = new Uint16Array(0);
 let labels = new Int16Array(0);
@@ -216,7 +265,12 @@ interface Patch {
  * `near`, where the weight was last seen. So a jumper, a face or a poster of the same colour
  * loses to the weight even when it is bigger.
  *
- * `prev` is last frame's mask. `hold` is how strongly to stay near `near`, 0 to 1.
+ * Only solid patches count: a matching pixel is kept when most of its neighbours match too, so
+ * speckle from patterned wallpaper or camera noise never forms a patch.
+ *
+ * `last` is the previous camera frame's pixels: movement is a real change in the picture, not a
+ * borderline pixel flickering in and out of the match. `hold` is how strongly to stay near
+ * `near`, 0 to 1.
  */
 export function findBlob(
   d: Uint8ClampedArray,
@@ -224,7 +278,7 @@ export function findBlob(
   H: number,
   s: TrackSettings,
   mask: Uint8Array,
-  prev: Uint8Array,
+  last: Uint8ClampedArray | null,
   near: { x: number; y: number } | null = null,
   hold = 0.75,
 ): Blob {
@@ -241,6 +295,8 @@ export function findBlob(
     labels = new Int16Array(cw * ch);
     stack = new Int32Array(cw * ch);
   }
+  if (raw.length !== W * H) raw = new Uint8Array(W * H);
+  raw.fill(0);
   cells.fill(0);
   fresh.fill(0);
   labels.fill(0);
@@ -248,8 +304,7 @@ export function findBlob(
   const x1 = Math.min(W, Math.ceil(s.zone.x1 * W));
   const y0 = Math.max(0, Math.floor(s.zone.y0 * H));
   const y1 = Math.min(H, Math.ceil(s.zone.y1 * H));
-  const minSat = Math.max(0.2, t.s - s.satTol);
-  const maxSat = t.s + s.satTol;
+  const minSat = s.satMin ?? Math.max(0.2, t.s * SAT_KEEP);
   let total = 0;
 
   for (let y = y0; y < y1; y++) {
@@ -263,7 +318,7 @@ export function findBlob(
       const min = r < g ? (r < b ? r : b) : g < b ? g : b;
       const delta = max - min;
       const sat = delta / max;
-      if (sat < minSat || sat > maxSat) continue;
+      if (sat < minSat) continue;
       let h: number;
       if (max === r) h = ((g - b) / delta) % 6;
       else if (max === g) h = (b - r) / delta + 2;
@@ -273,12 +328,30 @@ export function findBlob(
       let dh = Math.abs(h - t.h);
       if (dh > 180) dh = 360 - dh;
       if (dh > s.hueTol) continue;
+      raw[y * W + x] = 1;
+    }
+  }
+
+  // Keep the solid pixels, and note which of them changed since the last frame.
+  for (let y = Math.max(y0, 1); y < Math.min(y1, H - 1); y++) {
+    const row = Math.floor(y / CELL) * cw;
+    for (let x = Math.max(x0, 1); x < Math.min(x1, W - 1); x++) {
       const p = y * W + x;
+      if (!raw[p]) continue;
+      const around =
+        raw[p - W - 1] + raw[p - W] + raw[p - W + 1] + raw[p - 1] + raw[p + 1] + raw[p + W - 1] + raw[p + W] + raw[p + W + 1];
+      if (around < SOLID) continue;
       mask[p] = 1;
       total++;
-      const c = Math.floor(y / CELL) * cw + Math.floor(x / CELL);
+      const c = row + Math.floor(x / CELL);
       cells[c]++;
-      if (!prev[p]) fresh[c]++;
+      if (last) {
+        const i = p * 4;
+        const dr = d[i] - last[i];
+        const dg = d[i + 1] - last[i + 1];
+        const db = d[i + 2] - last[i + 2];
+        if ((dr < 0 ? -dr : dr) + (dg < 0 ? -dg : dg) + (db < 0 ? -db : db) > CHANGED) fresh[c]++;
+      }
     }
   }
   none.stray = total;
@@ -337,7 +410,7 @@ export function findBlob(
     } else {
       score = p.n; // size unknown (settings from before sizes were stored): biggest wins
     }
-    score *= 1 + Math.min(1, p.moved / p.n / 0.08);
+    score *= 1 + Math.min(1, p.moved / p.n / 0.1);
     if (near) {
       const dist = Math.hypot(p.x - near.x, p.y - near.y);
       score *= 1 - hold + hold / (1 + (dist / 60) ** 2);

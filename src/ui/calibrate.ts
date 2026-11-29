@@ -151,7 +151,7 @@ export function drawCalibration(ctx: Ctx, w: number, h: number, tracker: Tracker
       t
         ? `${sw.flapsPerSec.toFixed(2)} flaps/s   swing ${sw.amp.toFixed(0)} px`
         : `click it in the ${SLOT_NAME[i]} half`,
-      t ? `${blob.found ? `seen, ${blob.count} px${blob.moving > 0.04 ? ', moving' : ''}` : 'not seen'}   hue ${t.h.toFixed(0)} +-${tracker.settings[i].hueTol}` : '',
+      t ? `${blob.found ? `seen, ${blob.count} px${blob.moving > 0.04 ? ', moving' : ''}` : 'not seen'}   hue ${t.h.toFixed(0)} +-${tracker.settings[i].hueTol}${tracker.settings[i].satMin === null ? '' : `  sat ${Math.round(tracker.settings[i].satMin! * 100)}+`}` : '',
     ];
     for (const line of lines) {
       ctx.fillText(line, rx, ry, w - rx - pad * 0.5);
