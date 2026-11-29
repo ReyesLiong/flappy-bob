@@ -15,14 +15,23 @@ const SLOT_RGB: [number, number, number][] = [
 ];
 const SLOT_CSS = SLOT_RGB.map(([r, g, b]) => `rgb(${r}, ${g}, ${b})`);
 
-export function drawCalibration(ctx: Ctx, w: number, h: number, tracker: Tracker, _truth: [number, number] | null) {
+/** The camera step of the start flow: which weights have been found, and how close the handover is. */
+export interface SetupFlow {
+  ok: [boolean, boolean];
+  /** 0 until both are found, then 0 to 1 as the handover to the demo counts down. */
+  go: number;
+}
+/** Where the continue box was last drawn, so a click can press it. */
+export const flowBox = { x: 0, y: 0, w: 0, h: 0 };
+
+export function drawCalibration(ctx: Ctx, w: number, h: number, tracker: Tracker, _truth: [number, number] | null, flow: SetupFlow | null = null) {
   drawPaper(ctx, w, h, 0);
   const pad = h * 0.04;
   ctx.fillStyle = INK;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   ctx.font = `${Math.round(h * 0.06)}px ${HAND}`;
-  ctx.fillText('Camera check', pad, pad * 0.7);
+  ctx.fillText(flow ? 'Step 1: find the weights' : 'Camera check', pad, pad * 0.7);
 
   view.w = Math.min(w * 0.58, ((h * 0.62) * tracker.W) / tracker.H);
   view.h = (view.w * tracker.H) / tracker.W;
@@ -113,7 +122,8 @@ export function drawCalibration(ctx: Ctx, w: number, h: number, tracker: Tracker
     ctx.font = `${small}px ${MONO}`;
     ctx.fillText('flaps/s', rx + nw + small * 0.5, ry + big * 0.55);
     ry += big * 1.02;
-    const status = !t ? `click it in the ${SLOT_NAME[i]} half` : blob.found ? 'tracking' : 'not seen: swing it';
+    const status = flow?.ok[i] ? 'FOUND' : !t ? `click it in the ${SLOT_NAME[i]} half` : blob.found ? 'tracking' : 'not seen: swing it';
+    if (flow?.ok[i]) ctx.fillStyle = '#1f8a3b';
     ctx.fillText(status, rx, ry, maxW);
     ry += small * 2.2;
   }
@@ -129,8 +139,33 @@ export function drawCalibration(ctx: Ctx, w: number, h: number, tracker: Tracker
     ctx.fillText(line, rx, ry, maxW);
     ry += small * 1.45;
   }
+  // The start flow's signal: a box that turns green when both weights have been found.
+  flowBox.w = 0;
+  if (flow) {
+    const all = flow.ok[0] && flow.ok[1];
+    const bx = rx;
+    const bw = Math.min(maxW, h * 0.62);
+    const bh = small * 4.4;
+    const by = Math.max(ry + small * 0.5, view.y + view.h - bh);
+    Object.assign(flowBox, { x: bx, y: by, w: bw, h: bh });
+    ctx.fillStyle = all ? '#1f8a3b' : '#fff';
+    ctx.fillRect(bx, by, bw, bh);
+    if (all) {
+      ctx.fillStyle = '#35c24a';
+      ctx.fillRect(bx, by, bw * Math.min(1, flow.go), bh);
+    }
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(bx, by, bw, bh);
+    ctx.fillStyle = all ? '#fff' : INK;
+    ctx.font = `bold ${Math.round(small * 1.25)}px ${MONO}`;
+    ctx.fillText(all ? 'BOTH WEIGHTS FOUND' : 'SWING BOTH WEIGHTS', bx + small * 0.7, by + small * 0.7, bw - small * 1.4);
+    ctx.font = `${small}px ${MONO}`;
+    ctx.fillText(all ? 'starting the demo...' : `found ${Number(flow.ok[0]) + Number(flow.ok[1])} of 2.  Click here to skip.`, bx + small * 0.7, by + small * 2.6, bw - small * 1.4);
+  }
   // Help, under the preview: one line.
   ctx.fillStyle = INK;
+  ctx.font = `${small}px ${MONO}`;
   ctx.fillText('Keep each weight in its own half. Missed? Hold it still and click it.   H: hands   Esc: back', view.x, view.y + view.h + small, w - view.x * 2);
 }
 

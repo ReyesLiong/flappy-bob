@@ -929,7 +929,19 @@ export interface Coach {
   progress: number;
 }
 
-export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bus: InputBus, best: number, menu: Menu = NO_MENU, coach: Coach | null = null, paused = false) {
+/** A stage card over the flight: what is about to start, and a countdown. */
+export interface Banner {
+  title: string;
+  line: string;
+  /** '3', '2', '1', 'GO', or '' while the title is still landing. */
+  count: string;
+  /** Seconds since the card appeared, for the slam-in. */
+  t: number;
+  /** Demo cards are gold, the real game's is orange. */
+  real: boolean;
+}
+
+export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bus: InputBus, best: number, menu: Menu = NO_MENU, coach: Coach | null = null, paused = false, banner: Banner | null = null) {
   const W = begin(w, h);
   const H = LH;
   const cx = W / 2;
@@ -1195,6 +1207,26 @@ export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bu
       txt(label, cx, iy + 10, 2, C.ink, null);
       titleButtons.push({ id, x: mx + 12, y: iy, w: mw - 24, h: 24 });
     });
+  }
+  if (banner) {
+    b.fillStyle = 'rgba(43, 29, 20, 0.6)';
+    b.fillRect(0, 0, W, H);
+    // A coloured band across the screen, the title slamming in on it.
+    const band = banner.real ? C.bob : C.title;
+    const open = Math.min(1, banner.t / 0.18);
+    const bh = Math.round(46 * open);
+    b.fillStyle = C.ink;
+    b.fillRect(0, 62 - bh / 2 - 2, W, bh + 4);
+    b.fillStyle = band;
+    b.fillRect(0, 62 - bh / 2, W, bh);
+    if (open >= 1) {
+      const size = banner.t < 0.26 ? 5 : 4;
+      bigTxt(banner.title, cx, 56, size, C.white);
+      txt(banner.line, cx, 78, 1, C.ink, null);
+      if (banner.count) {
+        bigTxt(banner.count, cx, 138, banner.count === 'GO' ? 6 : 8, banner.count === 'GO' ? band : C.white);
+      } else txt('GET READY', cx, 138, 2, C.white);
+    }
   }
   present(ctx, w, h, wfx.shake, wfx.punch);
 }

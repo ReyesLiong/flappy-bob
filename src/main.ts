@@ -6,9 +6,9 @@ import { InputBus } from './input/bus';
 import { attachKeyboard } from './input/keyboard';
 import { SimPendulum } from './input/sim';
 import { Tracker } from './tracker/tracker';
-import { drawCalibration, previewPoint } from './ui/calibrate';
+import { drawCalibration, flowBox, previewPoint } from './ui/calibrate';
 import { drawDebug } from './ui/render';
-import { drawSoloPixel, drawTitlePixel, drawWingsPixel, titleHit, type Coach } from './ui/renderPixel';
+import { drawSoloPixel, drawTitlePixel, drawWingsPixel, titleHit, type Banner, type Coach } from './ui/renderPixel';
 
 type Screen = 'title' | 'play' | 'calibrate';
 type Mode = 'solo' | 'wings';
@@ -58,6 +58,42 @@ let lastSwingAt = -1e9; // game clock time of the last flap the camera saw
 
 const current = () => (mode === 'solo' ? game : wings);
 
+// One flow from every page load: PLAY, then the camera step (find both weights), then the demo,
+// then the real game. Each flight stage opens with a card and a countdown.
+// Camera step: a weight counts as found once the camera has seen FOUND_FLAPS flaps from it. When
+// both are found the box turns green and, after HANDOVER seconds, the demo starts by itself.
+const FOUND_FLAPS = 3;
+const HANDOVER = 1.8;
+let setupDone = false;
+let setup: { start: [number, number]; ok: [boolean, boolean]; okAt: number } | null = null;
+// Stage card: the title lands, then 3, 2, 1, GO. Nothing flies until it has gone.
+const CARD_FOR = 1.6;
+const COUNT_FOR = 0.8;
+const GO_FOR = 0.5;
+let intro: { real: boolean; t: number; said: string } | null = null;
+
+function beginSetup() {
+  setup = { start: [tracker.swings[0].flaps, tracker.swings[1].flaps], ok: [false, false], okAt: 0 };
+  screen = 'calibrate';
+  if (!tracker.running) void tracker.startCamera();
+}
+
+/** Leaves the camera step, found or skipped, and moves on to the demo. */
+function finishSetup() {
+  setup = null;
+  setupDone = true;
+  startPlay();
+}
+
+function introBanner(): Banner | null {
+  if (!intro) return null;
+  const k = Math.floor((intro.t - CARD_FOR) / COUNT_FOR);
+  const count = intro.t < CARD_FOR ? '' : k < 3 ? String(3 - k) : 'GO';
+  return intro.real
+    ? { title: 'NOW FOR REAL', line: 'THE HOOPS BITE THIS TIME. MISS ONE AND IT IS OVER.', count, t: intro.t, real: true }
+    : { title: 'DEMO MODE', line: `NOTHING CAN CRASH YOU. FLY THROUGH ${HOOPS_TO_PASS} HOOPS TO BEGIN.`, count, t: intro.t, real: false };
+}
+
 // Demo: a playground before the real game. The normal game, but nothing can crash Bob. It ends
 // once the player has flown through a few hoops, then the real game starts. T on the title
 // starts it, Enter skips it.
@@ -81,6 +117,7 @@ function startTutorial() {
   fresh();
   tutorial = { step: 0, t: 0, hold: 0, flaps: [0, 0], hoops: 0 };
   screen = 'play';
+  intro = { real: false, t: 0, said: '' };
 }
 
 /** Leaves practice. `done` remembers that it was seen, `play` goes straight into the real game. */
@@ -109,9 +146,9 @@ function tutorialStep(dt: number, _hands: boolean): Coach {
   if (tu.step === 0) {
     const through = wings.threaded - tu.hoops;
     if (through >= HOOPS_TO_PASS || tu.t > PLAY_LIMIT) {
-      tu.step = 1;
-      tu.t = 0;
-      sound.hoop(true);
+      // Demo over: straight to the real game's card and countdown.
+      endTutorial(true, true);
+      return { title: '', line: '', foot: '', progress: 0 };
     } else {
       return {
         title: 'PLAYGROUND',
@@ -141,7 +178,7 @@ bus.onFlap((e) => {
     if ((e.source === 'keyboard' && e.wing === 'both') || released) startPlay();
     return;
   }
-  if (screen !== 'play' || paused) return;
+  if (screen !== 'play' || paused || intro) return;
   // Solo flies on one weight. If both colours are set, the left weight is the one.
   if (mode === 'solo' && e.source === 'tracker' && e.wing === 'right' && tracker.settings[0].target) return;
   const g = current();
@@ -167,9 +204,11 @@ bus.onFlap((e) => {
 });
 
 function startPlay() {
-  if (demoMode && !tutorial) return startTutorial();
+  if (!setupDone) return beginSetup(); // first, the camera step
+  if (demoMode && !tutorial) return startTutorial(); // then the demo
   fresh();
   screen = 'play';
+  intro = { real: true, t: 0, said: '' };
 }
 
 /** New attempt: reset the game and put the simulated strings back to the hover length, in step. */
@@ -187,6 +226,8 @@ function fresh() {
 /** Back to the title from anywhere, leaving the demo if it was running. */
 function toTitle() {
   paused = false;
+  intro = null;
+  setup = null;
   if (tutorial) endTutorial(false, false);
   current().reset();
   screen = 'title';
@@ -236,11 +277,15 @@ window.addEventListener('keydown', (e) => {
       }
       break;
     case 'Escape':
-      if (screen === 'calibrate') screen = 'title';
+      if (screen === 'calibrate') {
+        setup = null;
+        screen = 'title';
+      }
       else if (screen === 'play') paused = !paused; // Esc is the pause key, as in most games
       break;
     case 'Enter':
-      if (tutorial) endTutorial(true, false);
+      if (setup) finishSetup();
+      else if (tutorial) endTutorial(true, false);
       else if (screen === 'title') startPlay();
       else if (screen === 'play' && current().phase === 'crashed') fresh();
       break;
@@ -283,6 +328,10 @@ canvas.addEventListener('click', (e) => {
     else if (hit === 'restart') fresh();
     else if (hit === 'quit') toTitle();
     else if (hit === 'sound') sound.toggleMute();
+    return;
+  }
+  if (setup && flowBox.w && e.clientX >= flowBox.x && e.clientX <= flowBox.x + flowBox.w && e.clientY >= flowBox.y && e.clientY <= flowBox.y + flowBox.h) {
+    finishSetup();
     return;
   }
   if (screen !== 'calibrate' || !tracker.running) return;
@@ -357,18 +406,41 @@ function frame(now: number) {
   } else if (screen === 'play') {
     const wasFlying = wings.phase === 'flying';
     const threadedBefore = wings.threaded;
-    if (!paused) advance(wings, dt);
+    if (intro && !paused) {
+      // The stage card: a beep on each count, then the flight is released.
+      intro.t += dt;
+      const say = introBanner()!.count;
+      if (say !== intro.said) {
+        intro.said = say;
+        if (say) sound.hoop(say === 'GO');
+      }
+      if (intro.t > CARD_FOR + 3 * COUNT_FOR + GO_FOR) intro = null;
+    } else if (!paused) advance(wings, dt);
     if (wings.threaded > threadedBefore) sound.hoop(wings.passBullseye);
     if (wasFlying && wings.phase === 'crashed') sound.crash(wings.crashKind ?? 'floor');
     if (wasFlying && wings.phase === 'crashed' && wings.threaded > best('wings')) {
       localStorage.setItem(bestKey('wings'), String(wings.threaded));
     }
-    const coach = tutorial ? tutorialStep(paused ? 0 : dt, menu.hands) : null;
-    drawWingsPixel(ctx, cssW, cssH, wings, bus, best('wings'), menu, tutorial ? coach : null, paused);
+    const coach = tutorial ? tutorialStep(paused || intro ? 0 : dt, menu.hands) : null;
+    drawWingsPixel(ctx, cssW, cssH, wings, bus, best('wings'), menu, tutorial && !intro ? coach : null, paused, paused ? null : introBanner());
   } else if (screen === 'calibrate') {
     const truth: [number, number] | null =
       tracker.status === 'synthetic' ? [tracker.synth.models[0].crossings, tracker.synth.models[1].crossings] : null;
-    drawCalibration(ctx, cssW, cssH, tracker, truth);
+    if (setup) {
+      // A weight is found once the camera has counted a few flaps from it.
+      for (const i of [0, 1] as const) {
+        const n = tracker.swings[i].flaps;
+        if (n < setup.start[i]) setup.start[i] = n; // the count restarts when a weight is clicked
+        if (n - setup.start[i] >= FOUND_FLAPS) setup.ok[i] = true;
+      }
+      if (setup.ok[0] && setup.ok[1] && !setup.okAt) {
+        setup.okAt = clock;
+        sound.hoop(true);
+      }
+    }
+    const go = setup && setup.okAt ? (clock - setup.okAt) / HANDOVER : 0;
+    drawCalibration(ctx, cssW, cssH, tracker, truth, setup ? { ok: setup.ok, go } : null);
+    if (setup && go >= 1) finishSetup();
   } else {
     drawTitlePixel(ctx, cssW, cssH, clock, demoMode, tracker.running, menu);
   }

@@ -40,7 +40,9 @@ export interface Blob {
  * this colour, so it works before anyone clicks. A click on the camera check replaces it.
  * Size is for the 640 by 360 frame with the camera about as far away as in the photos.
  */
-const GREEN = { target: { h: 166, s: 0.53, v: 0.45 }, hueTol: 10, size: 205, satMin: 0.37 } as const;
+// Hue 172 +-14 (158 to 186): against a dark background the camera brightens the teal weight and
+// its hue reads 175 to 183 (measured Sun 16:20), which the first setting (166 +-10) mostly missed.
+const GREEN = { target: { h: 172, s: 0.53, v: 0.45 }, hueTol: 14, size: 205, satMin: 0.37 } as const;
 const PRESETS = [GREEN, GREEN] as const;
 
 export const defaultSettings = (slot: 0 | 1): TrackSettings => ({
@@ -257,6 +259,8 @@ const SOLID = 5; // of a pixel's 8 neighbours, how many must match too. Speckle 
  */
 const STILL = 90;
 const STILL_MAX = 180;
+/** A hue match is never tighter than this, clicked or built in: the camera's exposure shifts hue by this much. */
+const MIN_HUE_TOL = 12;
 /** A clicked object smaller than this is not a weight: the click is refused. */
 export const MIN_SAMPLE = 60;
 const CHANGED = 60; // red + green + blue change since the last frame that counts as movement
@@ -354,7 +358,7 @@ export function findBlob(
           if (h < 0) h += 360;
           let dh = Math.abs(h - t.h);
           if (dh > 180) dh = 360 - dh;
-          on = dh <= s.hueTol;
+          on = dh <= (s.hueTol < MIN_HUE_TOL ? MIN_HUE_TOL : s.hueTol);
         }
       }
       if (stay) {
