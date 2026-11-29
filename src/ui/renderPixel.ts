@@ -1163,7 +1163,7 @@ export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bu
     b.fillRect(0, 0, W, H);
   }
 
-  // One small pause button. Pressing it opens the pause menu: resume, restart or back to the title.
+  // One small pause button. Pressing it opens the pause menu: resume, restart, sound on or off, or back to the title.
   // Not on the result card, which has its own buttons.
   if (game.phase === 'crashed') {
     // nothing
@@ -1180,12 +1180,13 @@ export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bu
     b.fillRect(0, 0, W, H);
     const mw = 150;
     const mx = Math.round(cx - mw / 2);
-    const my = Math.round(cy - 62);
-    panel(mx, my, mw, 124);
+    const my = Math.round(cy - 77);
+    panel(mx, my, mw, 154);
     txt('PAUSED', cx, my + 15, 2, C.ink, null);
     const items: [TitleButton, string][] = [
       ['resume', 'RESUME'],
       ['restart', 'RESTART'],
+      ['sound', menu.muted ? 'SOUND: OFF' : 'SOUND: ON'],
       ['quit', 'MAIN MENU'],
     ];
     items.forEach(([id, label], i) => {
@@ -1207,8 +1208,10 @@ export interface Menu {
   hold: number;
   /** True when the weights are quiet, so pulling one back and letting go will start the game. */
   armed: boolean;
+  /** Sound is muted, for the SOUND button's label. */
+  muted: boolean;
 }
-const NO_MENU: Menu = { camera: false, hands: false, hold: 0, armed: false };
+const NO_MENU: Menu = { camera: false, hands: false, hold: 0, armed: false, muted: false };
 
 /** A prompt for the weights, with a bar that fills while they keep swinging. */
 function holdPrompt(cx: number, y: number, label: string, hold: number, blink: boolean) {
@@ -1253,16 +1256,22 @@ function drawCrashPanel(W: number, H: number, since: number, score: string, reas
     roundRect(bx, by, 26, 9, 1, C.red);
     txt('NEW', bx + 13, by + 5, 1, C.white, null);
   }
-  // Two buttons under the card, the same as everywhere else. No key names on screen.
+  // Three buttons under the card, the same as everywhere else. No key names on screen.
   if (since > delay + 0.5) {
-    const bw = 82;
+    const bw = 66;
+    const gap = 4;
     const by = top + 72 + more;
-    button(cx - bw - 3, by, bw, 17, true);
-    txt('FLY AGAIN', cx - bw / 2 - 3, by + 7, 1, C.ink, null);
-    titleButtons.push({ id: 'restart', x: cx - bw - 3, y: by, w: bw, h: 17 });
-    button(cx + 3, by, bw, 17, false);
-    txt('MAIN MENU', cx + bw / 2 + 3, by + 7, 1, C.ink, null);
-    titleButtons.push({ id: 'quit', x: cx + 3, y: by, w: bw, h: 17 });
+    const row: [TitleButton, string][] = [
+      ['restart', 'FLY AGAIN'],
+      ['sound', menu.muted ? 'SOUND OFF' : 'SOUND ON'],
+      ['quit', 'MAIN MENU'],
+    ];
+    row.forEach(([id, label], i) => {
+      const bx = Math.round(cx - (3 * bw + 2 * gap) / 2 + i * (bw + gap));
+      button(bx, by, bw, 17, i === 0);
+      txt(label, bx + bw / 2, by + 7, 1, C.ink, null);
+      titleButtons.push({ id, x: bx, y: by, w: bw, h: 17 });
+    });
     if (menu.camera && since > 2.5) {
       // The weights can restart too: keep swinging to fill the bar, or stop them and swing again.
       // The weights can restart too, by the release gesture. They have to be stopped first.
@@ -1452,7 +1461,7 @@ export function drawSoloPixel(ctx: B, w: number, h: number, game: Game, bus: Inp
 // ---------- Title ----------
 
 /** Where the title's buttons were last drawn, in buffer pixels, so a click can find them. */
-export type TitleButton = 'play' | 'mode' | 'camera' | 'pause' | 'resume' | 'restart' | 'quit';
+export type TitleButton = 'play' | 'mode' | 'camera' | 'pause' | 'resume' | 'restart' | 'sound' | 'quit';
 const titleButtons: { id: TitleButton; x: number; y: number; w: number; h: number }[] = [];
 
 /** Which title button is under a click at page position px, py, if any. h is the page height. */

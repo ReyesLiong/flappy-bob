@@ -61,7 +61,6 @@ const current = () => (mode === 'solo' ? game : wings);
 // Demo: a playground before the real game. The normal game, but nothing can crash Bob. It ends
 // once the player has flown through a few hoops, then the real game starts. T on the title
 // starts it, Enter skips it.
-const TUTORIAL_DONE = 'flappybob.tutorial';
 interface Tutorial {
   step: number;
   t: number; // seconds in this step
@@ -71,8 +70,8 @@ interface Tutorial {
 }
 let tutorial: Tutorial | null = null;
 // Two modes: the demo (this guided practice) and the normal game. The title's MODE button
-// switches. A laptop that has never seen the demo starts on it, and finishing it moves to normal.
-let demoMode = !localStorage.getItem(TUTORIAL_DONE);
+// switches. Every page load starts on the demo, and finishing it moves to normal until the next reload.
+let demoMode = true;
 
 function startTutorial() {
   if (mode !== 'wings') setMode('wings');
@@ -86,10 +85,7 @@ function startTutorial() {
 
 /** Leaves practice. `done` remembers that it was seen, `play` goes straight into the real game. */
 function endTutorial(done: boolean, play: boolean) {
-  if (done) {
-    localStorage.setItem(TUTORIAL_DONE, '1');
-    demoMode = false;
-  }
+  if (done) demoMode = false;
   tutorial = null;
   wings.practice = false;
   wings.hoopsOn = true;
@@ -269,8 +265,8 @@ window.addEventListener('keyup', (e) => held.delete(e.code));
 window.addEventListener('blur', () => held.clear());
 
 canvas.addEventListener('click', (e) => {
+  sound.unlock(); // any click counts as the gesture browsers need before sound
   if (screen === 'title') {
-    sound.unlock();
     const hit = titleHit(e.clientX, e.clientY, cssH);
     if (hit === 'play') startPlay();
     else if (hit === 'mode') demoMode = !demoMode;
@@ -286,6 +282,7 @@ canvas.addEventListener('click', (e) => {
     else if (hit === 'resume') paused = false;
     else if (hit === 'restart') fresh();
     else if (hit === 'quit') toTitle();
+    else if (hit === 'sound') sound.toggleMute();
     return;
   }
   if (screen !== 'calibrate' || !tracker.running) return;
@@ -347,7 +344,7 @@ function frame(now: number) {
   }
   tracker.update(now, dt, pullL, pullR);
   const camera = cameraFlies();
-  const menu = { camera, hands: tracker.control === 'hands', hold: 0, armed: clock - lastSwingAt > QUIET };
+  const menu = { camera, hands: tracker.control === 'hands', hold: 0, armed: clock - lastSwingAt > QUIET, muted: sound.isMuted() };
 
   if (screen === 'play' && mode === 'solo') {
     const wasFlying = game.phase === 'flying';
