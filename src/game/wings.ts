@@ -249,8 +249,8 @@ export class WingsGame {
       const last = this.hoops[this.hoops.length - 1];
       const d = last ? last.d + wc.hoopSpacing : wc.firstHoop;
       if (d > wc.far) return;
-      // A gentle start: the first two hoops are big and dead ahead.
-      const easy = this.count < 2;
+      // A gentle start: the first hoop is big and dead ahead. The demo gives two.
+      const easy = this.count < (this.practice ? 2 : 1);
       // Harder as the game goes on: k runs from 0 at the start to 1 (see `ramp`), steeper after the knee.
       // Hoops shrink, and the moves between them grow from a gentle share to the full step.
       const k = ramp(this.count - 2);
