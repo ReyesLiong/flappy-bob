@@ -47,6 +47,11 @@ export class WingsGame {
   flightTime = 0;
   syncTime = 0;
 
+  /** Practice (the tutorial): nothing can crash Bob, height holds itself and the hoops are level. */
+  practice = false;
+  /** Practice only: hoops stay away until the tutorial asks for them. */
+  hoopsOn = true;
+
   private offset = 0; // how far apart the two wings' flaps land, 0 together to 1 alternating
   private wobble = 0;
   private spin = 0;
@@ -180,7 +185,7 @@ export class WingsGame {
     this.flightTime += dt;
     if (this.inSync) this.syncTime += dt;
 
-    if (wc.flat) {
+    if (wc.flat || this.practice) {
       // Easy: height looks after itself, the weights only steer.
       this.vy = 0;
       this.y = 0.5;
@@ -211,7 +216,10 @@ export class WingsGame {
         h.done = true;
         const miss = Math.hypot(this.x - h.x, this.y - h.y);
         // Touching the ring is a bonk. Passing clean outside it is a miss.
-        if (miss > h.r - r * 0.6) return this.crash(miss > h.r + r ? 'hoop' : 'rim');
+        if (miss > h.r - r * 0.6) {
+          if (this.practice) continue; // a miss costs nothing in practice
+          return this.crash(miss > h.r + r ? 'hoop' : 'rim');
+        }
         this.threaded++;
         this.passTime = this.time;
         this.passBullseye = miss < h.r * 0.3;
@@ -223,6 +231,7 @@ export class WingsGame {
   }
 
   private fillHoops() {
+    if (this.practice && !this.hoopsOn) return;
     for (;;) {
       const last = this.hoops[this.hoops.length - 1];
       const d = last ? last.d + wc.hoopSpacing : wc.firstHoop;
@@ -234,7 +243,7 @@ export class WingsGame {
       let y = 0.5;
       if (last && !easy) {
         x = clamp(last.x + (Math.random() * 2 - 1) * wc.hoopXStep, -wc.hoopXRange, wc.hoopXRange);
-        if (!wc.flat) y = clamp(last.y + (Math.random() * 2 - 1) * wc.hoopYStep, wc.hoopYMin, wc.hoopYMax);
+        if (!wc.flat && !this.practice) y = clamp(last.y + (Math.random() * 2 - 1) * wc.hoopYStep, wc.hoopYMin, wc.hoopYMax);
       }
       this.hoops.push({ d, x, y, r, done: false });
       this.count++;

@@ -920,7 +920,16 @@ const CARD_DELAY = { floor: 0.9, hoop: 1.4, rim: 1.45, obstacle: 1.45 };
 const wfx = new PixFx();
 const wstate = { lastPass: -10, lastPhase: 'ready', lastWing: [0, 0], crashX: 0, crashY: 0.5, dir: 1, trailAt: 0, late: false, landed: false };
 
-export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bus: InputBus, best: number, menu: Menu = NO_MENU) {
+/** The tutorial's current instruction, drawn over Wings in place of the usual start panel. */
+export interface Coach {
+  title: string;
+  line: string;
+  foot: string;
+  /** 0 to 1: how far the player is through this step. */
+  progress: number;
+}
+
+export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bus: InputBus, best: number, menu: Menu = NO_MENU, coach: Coach | null = null) {
   const W = begin(w, h);
   const H = LH;
   const cx = W / 2;
@@ -1125,7 +1134,20 @@ export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bu
     txt(inSync ? 'IN SYNC' : 'OUT OF SYNC', cx + shake, 65, 2, inSync ? C.white : C.title);
   }
 
-  if (game.phase === 'ready') {
+  if (coach) {
+    const pw = Math.min(W - 10, 300);
+    panel(cx - pw / 2, H - 62, pw, 54);
+    txt(coach.title, cx, H - 49, 2, C.ink, null);
+    txt(coach.line, cx, H - 35, 1, C.panelEdge, null);
+    const bw = 120;
+    const bx = Math.round(cx - bw / 2);
+    roundRect(bx - 1, H - 29, bw + 2, 6, 1, C.ink);
+    b.fillStyle = C.cream;
+    b.fillRect(bx, H - 28, bw, 4);
+    b.fillStyle = C.left;
+    b.fillRect(bx, H - 28, Math.round(bw * clamp(coach.progress, 0, 1)), 4);
+    txt(coach.foot, cx, H - 16, 1, C.ink, null);
+  } else if (game.phase === 'ready') {
     const pw = Math.min(W - 10, 284);
     panel(cx - pw / 2, H - 76, pw, 66);
     txt(bus.control === 'hands' ? 'FLAP BOTH HANDS' : 'SWING BOTH WEIGHTS', cx, H - 64, 2, C.ink, null);
@@ -1426,6 +1448,6 @@ export function drawTitlePixel(ctx: B, w: number, h: number, time: number, mode:
   } else if (blink) txt('PRESS SPACE', cx, 187, 2, C.white);
   const input = cameraOn ? 'CAMERA ON' : simOn ? 'SIM PENDULUMS' : 'KEYBOARD';
   txt(`E: ${difficulty.toUpperCase()}   INPUT: ${input}`, cx, floorY + 20, 1, C.cream, C.soilDark);
-  txt('P SIM  W/S LEFT  UP/DOWN RIGHT  C CAMERA  M MUTE  D DEBUG', cx, floorY + 31, 1, C.cream, C.soilDark);
+  txt('P SIM  W/S LEFT  UP/DOWN RIGHT  C CAMERA  M MUTE  T PRACTICE', cx, floorY + 31, 1, C.cream, C.soilDark);
   present(ctx, w, h, 0);
 }

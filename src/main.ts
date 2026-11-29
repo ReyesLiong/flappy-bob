@@ -8,7 +8,7 @@ import { SimPendulum } from './input/sim';
 import { Tracker } from './tracker/tracker';
 import { drawCalibration, previewPoint } from './ui/calibrate';
 import { drawDebug } from './ui/render';
-import { drawSoloPixel, drawTitlePixel, drawWingsPixel } from './ui/renderPixel';
+import { drawSoloPixel, drawTitlePixel, drawWingsPixel, type Coach } from './ui/renderPixel';
 
 type Screen = 'title' | 'play' | 'calibrate';
 type Mode = 'solo' | 'wings';
@@ -63,6 +63,97 @@ let stilled = false;
 
 const current = () => (mode === 'solo' ? game : wings);
 
+// Tutorial: the first Wings flight on this laptop is a practice where nothing can crash Bob.
+// It walks through the controls one step at a time, each step passing when the player does it
+// (or after a while, so nobody gets stuck), then starts the real game. T on the title replays
+// it, Enter or Esc skips it.
+const TUTORIAL_DONE = 'flappybob.tutorial';
+interface Tutorial {
+  step: number;
+  t: number; // seconds in this step
+  hold: number; // seconds the step's condition has held
+  flaps: [number, number]; // flaps per wing during step 0
+  hoops: number; // hoops threaded when the hoop step began
+}
+let tutorial: Tutorial | null = null;
+const STEPS = 5;
+
+function startTutorial() {
+  if (mode !== 'wings') setMode('wings');
+  // Before the reset, so the practice starts with no hoops in the sky.
+  wings.practice = true;
+  wings.hoopsOn = false;
+  fresh();
+  tutorial = { step: 0, t: 0, hold: 0, flaps: [0, 0], hoops: 0 };
+  screen = 'play';
+}
+
+/** Leaves practice. `done` remembers that it was seen, `play` goes straight into the real game. */
+function endTutorial(done: boolean, play: boolean) {
+  if (done) localStorage.setItem(TUTORIAL_DONE, '1');
+  tutorial = null;
+  wings.practice = false;
+  wings.hoopsOn = true;
+  if (play) startPlay();
+  else {
+    wings.reset();
+    screen = 'title';
+  }
+}
+
+/** Moves the tutorial on and returns what to show. */
+function tutorialStep(dt: number, hands: boolean): Coach {
+  const tu = tutorial!;
+  tu.t += dt;
+  let progress = 0;
+  const holdFor = (ok: boolean, secs: number) => {
+    tu.hold = ok ? tu.hold + dt : 0;
+    return tu.hold / secs;
+  };
+  if (tu.step === 0) progress = Math.min(tu.flaps[0], 4) / 8 + Math.min(tu.flaps[1], 4) / 8;
+  else if (tu.step === 1) progress = holdFor(wings.x > 0.12, 0.6);
+  else if (tu.step === 2) progress = holdFor(wings.x < -0.12, 0.6);
+  else if (tu.step === 3) progress = holdFor(Math.abs(wings.x) < 0.1 && wings.inSync, 1.5);
+  else if (tu.step === 4) progress = (wings.threaded - tu.hoops) / 3;
+  else progress = tu.t / 2.5;
+  const limit = tu.step === 4 ? 35 : 20; // seconds before a step lets the player through anyway
+  if (progress >= 1 || (tu.step < STEPS && tu.t > limit)) {
+    tu.step++;
+    tu.t = 0;
+    tu.hold = 0;
+    progress = 0;
+    sound.hoop(true);
+    if (tu.step === 4) {
+      wings.hoopsOn = true;
+      tu.hoops = wings.threaded;
+    }
+    if (tu.step > STEPS) {
+      endTutorial(true, true);
+      return { title: '', line: '', foot: '', progress: 0 };
+    }
+  }
+  const text: [string, string][] = hands
+    ? [
+        ['FLAP BOTH HANDS', 'EACH STROKE FLAPS ONE WING'],
+        ['LEFT HAND FASTER', 'LEFT WING FASTER: BOB SLIDES RIGHT'],
+        ['NOW THE RIGHT HAND', 'RIGHT WING FASTER: BOB SLIDES LEFT'],
+        ['MATCH THEM AGAIN', 'IN SYNC: BOB FLIES STRAIGHT'],
+        ['FLY THROUGH 3 HOOPS', 'NOTHING CAN CRASH YOU IN PRACTICE'],
+        ['READY! HERE WE GO', 'THIS TIME THE HOOPS BITE'],
+      ]
+    : [
+        ['SWING BOTH WEIGHTS', 'EACH SWING FLAPS ONE WING'],
+        ['SHORTEN THE LEFT STRING', 'LEFT WING FASTER: BOB SLIDES RIGHT'],
+        ['NOW SHORTEN THE RIGHT', 'RIGHT WING FASTER: BOB SLIDES LEFT'],
+        ['MATCH THEM AGAIN', 'IN SYNC: BOB FLIES STRAIGHT'],
+        ['FLY THROUGH 3 HOOPS', 'NOTHING CAN CRASH YOU IN PRACTICE'],
+        ['READY! HERE WE GO', 'THIS TIME THE HOOPS BITE'],
+      ];
+  const [title, line] = text[tu.step];
+  const foot = tu.step < STEPS ? `PRACTICE ${tu.step + 1}/${STEPS}   ENTER SKIPS` : 'GOOD LUCK';
+  return { title, line, foot, progress };
+}
+
 // Every input source arrives here as a flap.
 bus.onFlap((e) => {
   if (e.source === 'tracker') lastSwingAt = clock;
@@ -80,12 +171,18 @@ bus.onFlap((e) => {
     if (e.source === 'keyboard' && e.wing === 'both' && g.crashedFor > 0.6) fresh();
     return;
   }
+  if (tutorial) {
+    if (e.wing !== 'right') tutorial.flaps[0]++;
+    if (e.wing !== 'left') tutorial.flaps[1]++;
+  }
   // A hand stroke is one flap where a swinging weight gives two, so it counts for more.
   g.flap(e.wing, e.source === 'tracker' && tracker.control === 'hands' ? config.handsPower : 1);
   sound.flap(e.wing);
 });
 
 function startPlay() {
+  // The first Wings flight on this laptop is the practice.
+  if (mode === 'wings' && !tutorial && !localStorage.getItem(TUTORIAL_DONE)) return startTutorial();
   fresh();
   screen = 'play';
 }
@@ -152,8 +249,12 @@ window.addEventListener('keydown', (e) => {
       sound.toggleMute();
       break;
     case 'KeyR':
+      if (tutorial) endTutorial(false, false);
       current().reset();
       screen = 'title';
+      break;
+    case 'KeyT':
+      if (screen === 'title') startTutorial();
       break;
     case 'KeyD':
       debug = !debug;
@@ -185,9 +286,11 @@ window.addEventListener('keydown', (e) => {
       break;
     case 'Escape':
       if (screen === 'calibrate') screen = 'title';
+      else if (tutorial) endTutorial(true, false);
       break;
     case 'Enter':
-      if (screen === 'title') startPlay();
+      if (tutorial) endTutorial(true, false);
+      else if (screen === 'title') startPlay();
       else if (screen === 'play' && current().phase === 'crashed') fresh();
       break;
     case 'KeyV':
@@ -283,7 +386,8 @@ function frame(now: number) {
     if (wasFlying && wings.phase === 'crashed' && wings.threaded > best('wings')) {
       localStorage.setItem(bestKey('wings'), String(wings.threaded));
     }
-    drawWingsPixel(ctx, cssW, cssH, wings, bus, best('wings'), menu);
+    const coach = tutorial ? tutorialStep(dt, menu.hands) : null;
+    drawWingsPixel(ctx, cssW, cssH, wings, bus, best('wings'), menu, tutorial ? coach : null);
   } else if (screen === 'calibrate') {
     const truth: [number, number] | null =
       tracker.status === 'synthetic' ? [tracker.synth.models[0].crossings, tracker.synth.models[1].crossings] : null;

@@ -24,6 +24,7 @@ Then open http://localhost:5173 in Chrome. Node version is in `.nvmrc` (`fnm use
 | W / S | Pull or let out the left simulated string |
 | Up / Down | Pull or let out the right simulated string |
 | C | Camera check: both weights are green and are told apart by side, so keep each in its own half of the picture. They are found without clicking. If one is missed, hold it still and click it. The click measures its colour, tolerance and size. `[` and `]` change the tolerance, Backspace goes back to the built-in colours (the green and red measured from the real weights, used until you click), V shows a synthetic test picture |
+| T | On the title: the practice tutorial. It also runs by itself before the first Wings flight on a laptop. Nothing can crash Bob in it. Enter or Esc skips it |
 | M | Mute or unmute the sound |
 | R | Back to the title |
 | D | Debug overlay |
