@@ -1134,6 +1134,7 @@ export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bu
     txt(inSync ? 'IN SYNC' : 'OUT OF SYNC', cx + shake, 65, 2, inSync ? C.white : C.title);
   }
 
+  titleButtons.length = 0;
   if (coach) {
     // A slim strip, so Bob stays in view when he is low.
     const pw = Math.min(W - 10, 270);
@@ -1148,13 +1149,11 @@ export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bu
     b.fillRect(bx, H - 24, Math.round(bw * clamp(coach.progress, 0, 1)), 4);
     txt(coach.foot, cx, H - 14, 1, C.panelEdge, null);
   } else if (game.phase === 'ready') {
-    const pw = Math.min(W - 10, 284);
-    panel(cx - pw / 2, H - 76, pw, 66);
-    txt(bus.control === 'hands' ? 'FLAP BOTH HANDS' : 'SWING BOTH WEIGHTS', cx, H - 64, 2, C.ink, null);
-    txt('OR TAP F AND J TO FLY', cx, H - 50, 1, C.ink, null);
-    txt('IN SYNC: BOB FLIES STRAIGHT', cx, H - 40, 1, C.panelEdge, null);
-    txt('OUT OF SYNC: HE VEERS AWAY FROM THE FAST WING', cx, H - 31, 1, C.panelEdge, null);
-    txt('BOTH FASTER: CLIMB', cx, H - 22, 1, C.panelEdge, null);
+    // One instruction and the one rule, nothing else.
+    const pw = Math.min(W - 10, 270);
+    panel(cx - pw / 2, H - 46, pw, 39);
+    txt(bus.control === 'hands' ? 'FLAP BOTH HANDS' : 'SWING BOTH WEIGHTS', cx, H - 33, 2, C.ink, null);
+    txt('IN SYNC FLIES STRAIGHT. OUT OF SYNC VEERS.', cx, H - 18, 1, C.panelEdge, null);
   }
   if (game.phase === 'crashed')
     drawCrashPanel(W, H, game.crashedFor, String(game.threaded), game.reason, game.threaded >= best && game.threaded > 0, `BEST ${best}`, `${game.syncPercent} PERCENT IN SYNC`, game.headline, CARD_DELAY[game.crashKind ?? 'floor'], menu);
@@ -1165,8 +1164,10 @@ export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bu
   }
 
   // One small pause button. Pressing it opens the pause menu: resume, restart or back to the title.
-  titleButtons.length = 0;
-  if (!paused) {
+  // Not on the result card, which has its own buttons.
+  if (game.phase === 'crashed') {
+    // nothing
+  } else if (!paused) {
     const px = 5;
     const py = H - 21;
     button(px, py, 17, 17, false);
@@ -1250,12 +1251,22 @@ function drawCrashPanel(W: number, H: number, since: number, score: string, reas
     roundRect(bx, by, 26, 9, 1, C.red);
     txt('NEW', bx + 13, by + 5, 1, C.white, null);
   }
-  const blink = Math.floor(since * 2.5) % 2 === 0;
-  if (menu.camera && since > 2.5) {
-    // The weights can restart: keep swinging to fill the bar, or stop them and swing again.
-    const label = menu.hold > 0 ? 'KEEP GOING TO FLY AGAIN' : menu.hands ? 'FLAP TO FLY AGAIN' : 'SWING TO FLY AGAIN';
-    holdPrompt(cx, top + 82 + more, label, menu.hold, blink);
-  } else if (since > delay + 0.5 && blink) txt('SPACE: FLY AGAIN   R: TITLE', cx, top + 82 + more, 1, C.white);
+  // Two buttons under the card, the same as everywhere else. No key names on screen.
+  if (since > delay + 0.5) {
+    const bw = 82;
+    const by = top + 72 + more;
+    button(cx - bw - 3, by, bw, 17, true);
+    txt('FLY AGAIN', cx - bw / 2 - 3, by + 7, 1, C.ink, null);
+    titleButtons.push({ id: 'restart', x: cx - bw - 3, y: by, w: bw, h: 17 });
+    button(cx + 3, by, bw, 17, false);
+    txt('MAIN MENU', cx + bw / 2 + 3, by + 7, 1, C.ink, null);
+    titleButtons.push({ id: 'quit', x: cx + 3, y: by, w: bw, h: 17 });
+    if (menu.camera && since > 2.5) {
+      // The weights can restart too: keep swinging to fill the bar, or stop them and swing again.
+      const label = menu.hold > 0 ? 'KEEP GOING TO FLY AGAIN' : menu.hands ? 'OR FLAP TO FLY AGAIN' : 'OR SWING TO FLY AGAIN';
+      holdPrompt(cx, by + 27, label, menu.hold, Math.floor(since * 2.5) % 2 === 0);
+    }
+  }
 }
 
 // ---------- Solo, side view ----------
