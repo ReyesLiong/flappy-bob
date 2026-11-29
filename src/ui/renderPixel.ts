@@ -1256,22 +1256,16 @@ function drawCrashPanel(W: number, H: number, since: number, score: string, reas
     roundRect(bx, by, 26, 9, 1, C.red);
     txt('NEW', bx + 13, by + 5, 1, C.white, null);
   }
-  // Three buttons under the card, the same as everywhere else. No key names on screen.
+  // Two buttons under the card, the same as everywhere else. No key names on screen.
   if (since > delay + 0.5) {
-    const bw = 66;
-    const gap = 4;
+    const bw = 82;
     const by = top + 72 + more;
-    const row: [TitleButton, string][] = [
-      ['restart', 'FLY AGAIN'],
-      ['sound', menu.muted ? 'SOUND OFF' : 'SOUND ON'],
-      ['quit', 'MAIN MENU'],
-    ];
-    row.forEach(([id, label], i) => {
-      const bx = Math.round(cx - (3 * bw + 2 * gap) / 2 + i * (bw + gap));
-      button(bx, by, bw, 17, i === 0);
-      txt(label, bx + bw / 2, by + 7, 1, C.ink, null);
-      titleButtons.push({ id, x: bx, y: by, w: bw, h: 17 });
-    });
+    button(cx - bw - 3, by, bw, 17, true);
+    txt('FLY AGAIN', cx - bw / 2 - 3, by + 7, 1, C.ink, null);
+    titleButtons.push({ id: 'restart', x: cx - bw - 3, y: by, w: bw, h: 17 });
+    button(cx + 3, by, bw, 17, false);
+    txt('MAIN MENU', cx + bw / 2 + 3, by + 7, 1, C.ink, null);
+    titleButtons.push({ id: 'quit', x: cx + 3, y: by, w: bw, h: 17 });
     if (menu.camera && since > 2.5) {
       // The weights can restart too: keep swinging to fill the bar, or stop them and swing again.
       // The weights can restart too, by the release gesture. They have to be stopped first.

@@ -17,7 +17,7 @@ Then open http://localhost:5173 in Chrome. Node version is in `.nvmrc` (`fnm use
 | --- | --- |
 | Space | Start, flap both wings, fly again after a crash |
 | F / J | Left wing / right wing |
-| Mouse | On the title: PLAY starts, MODE switches between the demo (a guided practice where nothing can crash Bob) and the normal game, CAMERA turns the camera on or off. During a flight: the pause button (bottom left, or Esc) opens a menu with resume, restart, sound on or off, and main menu. The result card after a crash also has a sound button. The game always opens in demo mode |
+| Mouse | On the title: PLAY starts, MODE switches between the demo (a guided practice where nothing can crash Bob) and the normal game, CAMERA turns the camera on or off. During a flight: the pause button (bottom left, or Esc) opens a menu with resume, restart, sound on or off, and main menu. The game always opens in demo mode |
 | H | On the camera check: switch between watching swinging weights and watching hands flap up and down (the no rig fallback) |
 | P | Simulated pendulums on or off |
 | W / S | Pull or let out the left simulated string |
