@@ -62,8 +62,8 @@ const current = () => (mode === 'solo' ? game : wings);
 // then the real game. Each flight stage opens with a card and a countdown.
 // Camera step: a weight counts as found once the camera has seen FOUND_FLAPS flaps from it. When
 // both are found the box turns green and, after HANDOVER seconds, the demo starts by itself.
-const FOUND_FLAPS = 3;
-const HANDOVER = 1.8;
+const FOUND_FLAPS = 6;
+const HANDOVER = 3;
 let setupDone = false;
 let setup: { start: [number, number]; ok: [boolean, boolean]; okAt: number } | null = null;
 // Stage card: the title lands, then 3, 2, 1, GO. Nothing flies until it has gone.
