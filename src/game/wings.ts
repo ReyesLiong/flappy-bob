@@ -30,6 +30,7 @@ export class WingsGame {
   /** The result card's headline and line for the last crash. */
   headline = '';
   reason = '';
+  crashKind: CrashKind | null = null;
   hoops: Hoop[] = [];
   /** Smoothed sideways speed, for banking the camera without shaking it. */
   lean = 0;
@@ -70,6 +71,7 @@ export class WingsGame {
     this.flaps = 0;
     this.headline = '';
     this.reason = '';
+    this.crashKind = null;
     this.lean = 0;
     this.passTime = -10;
     this.passBullseye = false;
@@ -234,6 +236,7 @@ export class WingsGame {
 
   private crash(kind: CrashKind) {
     this.phase = 'crashed';
+    this.crashKind = kind;
     const quip = crashQuip(kind);
     this.headline = quip.headline;
     this.reason = quip.line;

@@ -1,6 +1,7 @@
 // All sound is synthesised here, with no asset files and no network.
 // Sound is optional: the game plays the same when it is muted or the browser blocks audio.
 
+import type { CrashKind } from '../game/quips';
 import type { Wing } from '../input/bus';
 
 const MUTE_KEY = 'flappybob.muted';
@@ -63,11 +64,10 @@ function hoop(bullseye: boolean) {
   if (bullseye) blip(1760, 1760, 0.26, 0.2, 0, 'sine', 0.18);
 }
 
-function crash() {
+/** A burst of filtered noise: thuds, bonks and splats. */
+function noise(dur: number, vol: number, cutoff: number, delay = 0) {
   if (!ctx || !master) return;
-  blip(320, 50, 0.5, 0.3, 0, 'sawtooth');
-  const t = ctx.currentTime;
-  const len = Math.floor(ctx.sampleRate * 0.35);
+  const len = Math.floor(ctx.sampleRate * dur);
   const buf = ctx.createBuffer(1, len, ctx.sampleRate);
   const data = buf.getChannelData(0);
   for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
@@ -76,10 +76,42 @@ function crash() {
   const gain = ctx.createGain();
   src.buffer = buf;
   filter.type = 'lowpass';
-  filter.frequency.value = 900;
-  gain.gain.value = 0.35;
+  filter.frequency.value = cutoff;
+  gain.gain.value = vol;
   src.connect(filter).connect(gain).connect(master);
-  src.start(t);
+  src.start(ctx.currentTime + delay);
+}
+
+const thud = (delay = 0) => {
+  blip(150, 42, 0.2, 0.45, 0, 'sine', delay);
+  noise(0.3, 0.35, 700, delay);
+};
+
+/**
+ * Each kind of crash gets its own little score, timed to the animation in renderPixel.ts.
+ * floor: a thud, then four sad falling notes.
+ * hoop: a clang off the rim, a rising whistle as Bob sails away, a ding as he vanishes.
+ * obstacle: a bonk, a falling whistle as he drops, a thud when he lands.
+ */
+function crash(kind: CrashKind) {
+  if (kind === 'floor') {
+    thud();
+    const notes = [392, 370, 349];
+    notes.forEach((f, i) => blip(f, f, 0.2, 0.15, 0, 'triangle', 0.5 + i * 0.24));
+    blip(330, 262, 0.6, 0.15, 0, 'triangle', 0.5 + 3 * 0.24);
+  } else if (kind === 'hoop') {
+    blip(1245, 1245, 0.35, 0.16, 0, 'sine');
+    blip(1860, 1860, 0.3, 0.12, 0, 'sine');
+    noise(0.08, 0.2, 3000);
+    blip(600, 2600, 0.85, 0.11, 0, 'sine', 0.28);
+    blip(2637, 2637, 0.3, 0.14, 0, 'sine', 1.13);
+    blip(3520, 3520, 0.3, 0.1, 0, 'sine', 1.19);
+  } else {
+    blip(220, 110, 0.12, 0.22, 0, 'square');
+    noise(0.1, 0.3, 1200);
+    blip(1500, 350, 0.5, 0.11, 0, 'sine', 0.3);
+    thud(0.8);
+  }
 }
 
 export const sound = { unlock, toggleMute, flap, hoop, crash, isMuted: () => muted };

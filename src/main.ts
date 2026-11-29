@@ -199,7 +199,7 @@ function frame(now: number) {
   if (screen === 'play' && mode === 'solo') {
     const wasFlying = game.phase === 'flying';
     advance(game, dt);
-    if (wasFlying && game.phase === 'crashed') sound.crash();
+    if (wasFlying && game.phase === 'crashed') sound.crash(game.crashKind ?? 'floor');
     if (wasFlying && game.phase === 'crashed' && game.metres > bestSolo) {
       bestSolo = game.metres;
       localStorage.setItem('flappybob.best', bestSolo.toFixed(2));
@@ -210,7 +210,7 @@ function frame(now: number) {
     const threadedBefore = wings.threaded;
     advance(wings, dt);
     if (wings.threaded > threadedBefore) sound.hoop(wings.passBullseye);
-    if (wasFlying && wings.phase === 'crashed') sound.crash();
+    if (wasFlying && wings.phase === 'crashed') sound.crash(wings.crashKind ?? 'floor');
     if (wasFlying && wings.phase === 'crashed' && wings.threaded > bestWings) {
       bestWings = wings.threaded;
       localStorage.setItem('flappybob.best.wings', String(bestWings));

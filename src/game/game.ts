@@ -29,6 +29,7 @@ export class Game {
   /** The result card's headline and line for the last crash. */
   headline = '';
   reason = '';
+  crashKind: CrashKind | null = null;
   obstacles: Obstacle[] = [];
 
   private lastFlapTime = -10;
@@ -146,6 +147,7 @@ export class Game {
 
   private crash(kind: CrashKind) {
     this.phase = 'crashed';
+    this.crashKind = kind;
     const quip = crashQuip(kind);
     this.headline = quip.headline;
     this.reason = quip.line;

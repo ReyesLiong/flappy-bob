@@ -76,13 +76,14 @@ function begin(w: number, h: number) {
   return W;
 }
 
-function present(ctx: B, w: number, h: number, shake: number) {
+function present(ctx: B, w: number, h: number, shake: number, punch = 0) {
   const px = h / LH;
   const sx = shake > 0 ? Math.round((rnd() * 2 - 1) * 3) * px : 0;
   const sy = shake > 0 ? Math.round((rnd() * 2 - 1) * 3) * px : 0;
+  const zoom = 1 + 0.12 * punch;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(buf, sx, sy, w, h);
+  ctx.drawImage(buf, sx - (w * (zoom - 1)) / 2, sy - (h * (zoom - 1)) / 2, w * zoom, h * zoom);
   ctx.restore();
 }
 
@@ -400,12 +401,16 @@ interface Bit {
   life: number;
   col: string;
   size: number;
+  /** A feather drifts down slowly and sways, where other bits fall like stones. */
+  feather?: boolean;
 }
 
 class PixFx {
   bits: Bit[] = [];
   flash = 0;
   shake = 0;
+  /** A quick zoom in on impact, 1 at the hit, easing back to 0. */
+  punch = 0;
   popText = '';
   popAt = -10;
   popX = 0;
@@ -422,6 +427,7 @@ class PixFx {
     this.lastTime = time;
     this.flash = Math.max(0, this.flash - dt);
     this.shake = Math.max(0, this.shake - dt);
+    this.punch = Math.max(0, this.punch - dt * 5);
     for (let i = this.bits.length - 1; i >= 0; i--) {
       const p = this.bits[i];
       p.life -= dt;
@@ -429,7 +435,13 @@ class PixFx {
         this.bits.splice(i, 1);
         continue;
       }
-      p.vy += 260 * dt;
+      if (p.feather) {
+        p.vx *= Math.exp(-dt * 3);
+        p.vy = Math.min(16, p.vy + 110 * dt);
+        p.x += Math.sin(p.life * 7) * 16 * dt;
+      } else {
+        p.vy += 260 * dt;
+      }
       p.x += p.vx * dt;
       p.y += p.vy * dt;
     }
@@ -451,6 +463,23 @@ class PixFx {
     }
   }
 
+  /** Feathers thrown up from a hit. They hang about long after everything else has landed. */
+  feathers(x: number, y: number, n: number, speed: number) {
+    for (let i = 0; i < n && this.bits.length < 400; i++) {
+      const a = -Math.PI * rnd();
+      const sp = speed * (0.3 + rnd());
+      this.bits.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1.6 + rnd() * 1.6, col: rnd() < 0.8 ? C.white : '#cdd8e0', size: 1, feather: true });
+    }
+  }
+
+  /** A low cloud of dust rolling out along the ground. */
+  dust(x: number, y: number, n: number) {
+    for (let i = 0; i < n && this.bits.length < 400; i++) {
+      const side = rnd() < 0.5 ? -1 : 1;
+      this.bits.push({ x, y: y - rnd() * 2, vx: side * (30 + rnd() * 90), vy: -30 - rnd() * 60, life: 0.35 + rnd() * 0.4, col: rnd() < 0.5 ? C.cream : C.creamDark, size: rnd() < 0.5 ? 2 : 1 });
+    }
+  }
+
   puff(x: number, y: number, side: number) {
     for (let i = 0; i < 3; i++) {
       this.bits.push({ x, y, vx: side * (20 + rnd() * 25), vy: -10 + rnd() * 20, life: 0.25 + rnd() * 0.2, col: C.white, size: 1 });
@@ -460,7 +489,13 @@ class PixFx {
   draw() {
     for (const p of this.bits) {
       b.fillStyle = p.col;
-      b.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+      if (p.feather) {
+        const lean = Math.sin(p.life * 7) > 0 ? 1 : 0;
+        b.fillRect(Math.round(p.x), Math.round(p.y), 3, 1);
+        b.fillRect(Math.round(p.x) + lean, Math.round(p.y) + 1, 2, 1);
+      } else {
+        b.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
+      }
     }
   }
 
@@ -619,13 +654,13 @@ function makeBobSprite(frame: number) {
   return c;
 }
 
-function bobSprite(x: number, y: number, angle: number, frame: number, scale = 1, string = true) {
+function bobSprite(x: number, y: number, angle: number, frame: number, scale = 1, string = true, squashX = 1, squashY = 1) {
   if (!bobSprites.length) for (let f = 0; f < WING_FRAMES.length; f++) bobSprites.push(makeBobSprite(f));
   const c = bobSprites[frame];
   b.save();
   b.translate(Math.round(x), Math.round(y));
   b.rotate(angle);
-  b.scale(scale, scale);
+  b.scale(scale * squashX, scale * squashY);
   // A short string trailing back from the hook.
   b.fillStyle = C.ink;
   if (string) for (let k = 0; k < 6; k++) b.fillRect(-2 - k * 2, -11 - Math.round(Math.sin(k * 0.9) * 1.5) - k, 2, 1);
@@ -816,10 +851,73 @@ function pendulumIcon(x: number, y: number, len: number, swing: number, active: 
   b.fill();
 }
 
+// ---------- Crash theatre ----------
+// Drawn only. The game stopped at the crash, so none of this changes a score.
+
+/** A small four pointed star. */
+function pixStar(x: number, y: number, r: number, col: string) {
+  const px = Math.round(x);
+  const py = Math.round(y);
+  b.fillStyle = col;
+  b.fillRect(px - r, py, r * 2 + 1, 1);
+  b.fillRect(px, py - r, 1, r * 2 + 1);
+  if (r >= 3) b.fillRect(px - 1, py - 1, 3, 3);
+}
+
+/** Stars going round and round above a very flat Bob. */
+function dizzyStars(x: number, y: number, t: number) {
+  for (let i = 0; i < 3; i++) {
+    const a = t * 5 + (i * Math.PI * 2) / 3;
+    pixStar(x + Math.cos(a) * 13, y + Math.sin(a) * 4, Math.sin(a) > 0 ? 2 : 1, C.title);
+  }
+}
+
+/** Comic book impact lines, flying outwards for a fraction of a second. */
+function impactRays(x: number, y: number, since: number) {
+  if (since > 0.22) return;
+  const r0 = 9 + since * 70;
+  b.strokeStyle = C.white;
+  b.lineWidth = 1;
+  b.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = (i * Math.PI * 2) / 10 + 0.3;
+    const r1 = r0 + (i % 2 ? 7 : 4);
+    b.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0);
+    b.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1);
+  }
+  b.stroke();
+}
+
+/** How much a freshly flattened Bob is still wobbling: 1 at the hit, ringing down to 0. */
+const wobble = (since: number) => Math.exp(-since * 7) * Math.cos(since * 26);
+
+/** Bob from behind, as a pancake on the ground with his wings flat out either side. */
+function pancakeBehind(x: number, y: number, r: number, since: number) {
+  const w = wobble(since);
+  b.save();
+  b.translate(Math.round(x), Math.round(y));
+  for (const side of [-1, 1]) {
+    b.beginPath();
+    b.ellipse(side * r * (2.5 + 0.4 * w), 0, r * 1.4, Math.max(1.5, r * 0.26), 0, 0, Math.PI * 2);
+    b.fillStyle = C.white;
+    b.fill();
+    b.lineWidth = 1.5;
+    b.strokeStyle = C.ink;
+    b.stroke();
+  }
+  b.translate(0, -r * (0.3 - 0.12 * w));
+  b.scale(1.9 + 0.7 * w, 0.34 - 0.14 * w);
+  bobBody(r);
+  b.restore();
+}
+
+/** How long the result card waits, so it does not cover the show. */
+const CARD_DELAY = { floor: 0.9, hoop: 1.4, obstacle: 1.45 };
+
 // ---------- Wings ----------
 
 const wfx = new PixFx();
-const wstate = { lastPass: -10, lastPhase: 'ready', lastWing: [0, 0] };
+const wstate = { lastPass: -10, lastPhase: 'ready', lastWing: [0, 0], crashX: 0, crashY: 0.5, dir: 1, trailAt: 0, late: false };
 
 export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bus: InputBus, best: number) {
   const W = begin(w, h);
@@ -827,8 +925,19 @@ export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bu
   const cx = W / 2;
   const cy = H / 2;
   const zb = wc.cameraBack;
+  // On a crash the game lets Bob fall off the bottom. The show is drawn from where he hit instead.
+  const crashedNow = game.phase === 'crashed' && wstate.lastPhase === 'flying';
+  if (crashedNow) {
+    wstate.crashX = game.x;
+    wstate.crashY = Math.min(game.y, config.floor - wc.bobRadius);
+    const hit = game.hoops.filter((o) => o.done).pop();
+    wstate.dir = hit && game.x < hit.x ? -1 : 1;
+    wstate.trailAt = 0;
+    wstate.late = false;
+  }
+  const crashed = game.phase === 'crashed';
   const camX = game.x * 0.5;
-  const camY = 0.5 + (Math.min(game.y, 1) - 0.5) * 0.5;
+  const camY = 0.5 + ((crashed ? wstate.crashY : Math.min(game.y, 1)) - 0.5) * 0.5;
   const proj: Proj = (wx, wy, d) => {
     const s = zb / (zb + d);
     return { x: cx + (wx - camX) * s * H, y: cy + (wy - camY) * s * H, s };
@@ -836,10 +945,13 @@ export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bu
   const t = game.time;
   wfx.tick(t);
 
-  const bob = proj(game.x, Math.min(game.y, 1.3), 0);
+  const bob = proj(game.x, crashed ? wstate.crashY : Math.min(game.y, 1.3), 0);
   const br = wc.bobRadius * H;
 
-  if (game.phase === 'ready' && wstate.lastPhase !== 'ready') wfx.bits.length = 0;
+  if (game.phase === 'ready' && wstate.lastPhase !== 'ready') {
+    wfx.bits.length = 0;
+    wfx.punch = 0;
+  }
   if (game.passTime < wstate.lastPass) wstate.lastPass = game.passTime;
   if (game.passTime > wstate.lastPass) {
     wstate.lastPass = game.passTime;
@@ -865,10 +977,18 @@ export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bu
     }
     wstate.lastWing[i] = game.wing[i];
   }
-  if (game.phase === 'crashed' && wstate.lastPhase === 'flying') {
-    wfx.flash = 0.1;
-    wfx.shake = 0.35;
-    wfx.burst(bob.x, bob.y, 40, [C.bob, C.bobLight, C.white, C.ink], 120);
+  const ground = proj(game.x, config.floor, 0);
+  if (crashedNow) {
+    wfx.flash = 0.12;
+    wfx.shake = 0.5;
+    wfx.punch = 1;
+    if (game.crashKind === 'floor') {
+      wfx.dust(ground.x, ground.y, 30);
+      wfx.feathers(ground.x, ground.y - br, 18, 95);
+    } else {
+      wfx.feathers(bob.x, bob.y, 12, 80);
+      wfx.burst(bob.x, bob.y, 14, [C.white, C.goldLight], 90);
+    }
   }
   wstate.lastPhase = game.phase;
 
@@ -888,13 +1008,52 @@ export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bu
   const since = t - wfx.ringAt;
   if (since >= 0 && since < 0.3 && game.phase !== 'ready') dottedRing(wfx.ringX, wfx.ringY, wfx.ringR + since * 140, 40, C.goldLight);
 
-  const sh = proj(game.x, config.floor, 0);
-  b.fillStyle = 'rgba(40, 80, 30, 0.35)';
-  b.beginPath();
-  b.ellipse(Math.round(sh.x), Math.round(sh.y - 1), br * 1.6, Math.max(1, br * 0.3), 0, 0, Math.PI * 2);
-  b.fill();
+  const sh = ground;
+  if (!crashed || game.crashKind === 'floor') {
+    b.fillStyle = 'rgba(40, 80, 30, 0.35)';
+    b.beginPath();
+    b.ellipse(Math.round(sh.x), Math.round(sh.y - 1), br * (crashed ? 3.6 : 1.6), Math.max(1, br * 0.3), 0, 0, Math.PI * 2);
+    b.fill();
+  }
 
-  if (game.phase !== 'crashed') bobBehind(bob.x, bob.y, br, game.roll, game.wing[0], game.wing[1]);
+  if (!crashed) bobBehind(bob.x, bob.y, br, game.roll, game.wing[0], game.wing[1]);
+  else if (game.crashKind === 'floor') {
+    // Splat: a pancake that wobbles to rest, stars going round, and one last feather.
+    const since = game.crashedFor;
+    pancakeBehind(ground.x, ground.y - 1, br, since);
+    if (since > 0.2) dizzyStars(ground.x, ground.y - br * 2.2, since);
+    if (since > 0.55 && !wstate.late) {
+      wstate.late = true;
+      wfx.feathers(ground.x + 6, ground.y - 70, 1, 0);
+    }
+  } else {
+    // Missed: a stunned moment against the rim, then he sails off into the sky and twinkles out.
+    const since = game.crashedFor;
+    const tx = cx + wstate.dir * W * 0.27;
+    const ty = H * 0.11;
+    const HOLD = 0.28;
+    const FLY = 0.85;
+    if (since < HOLD) {
+      impactRays(bob.x, bob.y, since);
+      bobBehind(bob.x + Math.round((rnd() * 2 - 1) * 1.5), bob.y + Math.round((rnd() * 2 - 1) * 1.5), br * 1.15, wstate.dir * 0.5, 0.5, 0.5);
+    } else if (since < HOLD + FLY) {
+      const k = (since - HOLD) / FLY;
+      const x = bob.x + (tx - bob.x) * k;
+      const y = bob.y + (ty - bob.y) * (1 - (1 - k) * (1 - k));
+      b.save();
+      b.translate(x, y);
+      b.scale(1 - 0.93 * k, 1 - 0.93 * k);
+      bobBehind(0, 0, br, wstate.dir * (0.5 + (since - HOLD) * 16), 0.5, 0.5);
+      b.restore();
+      if (since - wstate.trailAt > 0.06 && k < 0.7) {
+        wstate.trailAt = since;
+        wfx.feathers(x, y, 1, 20);
+      }
+    } else {
+      const tw = (since - HOLD - FLY) / 0.4;
+      if (tw < 1) pixStar(tx, ty, Math.round(1 + 5 * Math.sin(Math.PI * tw)), tw < 0.5 ? C.white : C.title);
+    }
+  }
   wfx.draw();
   for (const o of game.hoops) if (o.d < 0) gate(proj, o, H, false, t);
   b.restore();
@@ -945,18 +1104,21 @@ export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bu
     txt('BOTH FASTER: CLIMB', cx, H - 22, 1, C.panelEdge, null);
   }
   if (game.phase === 'crashed')
-    drawCrashPanel(W, H, game.crashedFor, String(game.threaded), game.reason, game.threaded >= best && game.threaded > 0, `BEST ${best}`, `${game.syncPercent} PERCENT IN SYNC`, game.headline);
+    drawCrashPanel(W, H, game.crashedFor, String(game.threaded), game.reason, game.threaded >= best && game.threaded > 0, `BEST ${best}`, `${game.syncPercent} PERCENT IN SYNC`, game.headline, CARD_DELAY[game.crashKind ?? 'floor']);
 
   if (wfx.flash > 0) {
     b.fillStyle = 'rgba(255, 255, 255, 0.85)';
     b.fillRect(0, 0, W, H);
   }
-  present(ctx, w, h, wfx.shake);
+  present(ctx, w, h, wfx.shake, wfx.punch);
 }
 
 /** The result card. It waits a moment after the crash, then slides up with a small overshoot. */
-function drawCrashPanel(W: number, H: number, since: number, score: string, reason: string, record: boolean, bestLine: string, extra = '', headline = 'CRASH!') {
-  const delay = 0.3;
+function drawCrashPanel(W: number, H: number, since: number, score: string, reason: string, record: boolean, bestLine: string, extra = '', headline = 'CRASH!', delay = 0.3) {
+  // The headline slams in on the hit: huge for a moment, rattling, then settled.
+  const size = since < 0.07 ? 6 : since < 0.14 ? 5 : 4;
+  const rattle = since < 0.3 ? Math.round((rnd() * 2 - 1) * 2) : 0;
+  bigTxt(headline, W / 2 + rattle, Math.round(H / 2 - 34) - 18 + (since < 0.3 ? Math.round((rnd() * 2 - 1) * 2) : 0), size, C.bob);
   if (since < delay) return;
   const k = clamp((since - delay) / 0.35, 0, 1);
   const ease = 1 + 2.2 * Math.pow(k - 1, 3) + 1.2 * Math.pow(k - 1, 2);
@@ -964,7 +1126,6 @@ function drawCrashPanel(W: number, H: number, since: number, score: string, reas
   const cx = W / 2;
   const pw = 170;
   const top = Math.round(H / 2 - 34) + lift;
-  bigTxt(headline, cx, top - 18, 4, C.bob);
   const more = extra ? 12 : 0;
   panel(cx - pw / 2, top, pw, 66 + more);
   if (extra) txt(extra, cx, top + 59, 1, C.ink, null);
@@ -983,13 +1144,13 @@ function drawCrashPanel(W: number, H: number, since: number, score: string, reas
     roundRect(bx, by, 26, 9, 1, C.red);
     txt('NEW', bx + 13, by + 5, 1, C.white, null);
   }
-  if (since > 0.6 && Math.floor(since * 2.5) % 2 === 0) txt('SPACE: FLY AGAIN   R: TITLE', cx, top + 82 + more, 1, C.white);
+  if (since > delay + 0.5 && Math.floor(since * 2.5) % 2 === 0) txt('SPACE: FLY AGAIN   R: TITLE', cx, top + 82 + more, 1, C.white);
 }
 
 // ---------- Solo, side view ----------
 
 const sfx = new PixFx();
-const sstate = { lastFlaps: 0, lastPhase: 'ready', passed: new WeakSet<object>(), lastT: 0, tilt: 0 };
+const sstate = { lastFlaps: 0, lastPhase: 'ready', passed: new WeakSet<object>(), lastT: 0, tilt: 0, crashY: 0, landed: false };
 
 function massStack(x: number, w: number, y0: number, y1: number, fromTop: boolean) {
   // Brass discs stacked away from the gap, with a wider hanger plate at the gap end.
@@ -1054,6 +1215,7 @@ export function drawSoloPixel(ctx: B, w: number, h: number, game: Game, bus: Inp
 
   if (game.phase === 'ready' && sstate.lastPhase !== 'ready') {
     sfx.bits.length = 0;
+    sfx.punch = 0;
     sstate.tilt = 0;
   }
   if (game.flaps > sstate.lastFlaps && game.phase !== 'crashed') sfx.puff(bx - r * 1.5, by, -1);
@@ -1066,9 +1228,18 @@ export function drawSoloPixel(ctx: B, w: number, h: number, game: Game, bus: Inp
     }
   }
   if (game.phase === 'crashed' && sstate.lastPhase === 'flying') {
-    sfx.flash = 0.1;
-    sfx.shake = 0.35;
-    sfx.burst(bx, Math.min(by, floorY - 2), 40, [C.bob, C.bobLight, C.white, C.ink], 120);
+    sfx.flash = 0.12;
+    sfx.shake = 0.5;
+    sfx.punch = 1;
+    sstate.crashY = by;
+    sstate.landed = game.crashKind === 'floor';
+    if (game.crashKind === 'floor') {
+      sfx.dust(bx, floorY, 30);
+      sfx.feathers(bx, floorY - r, 18, 95);
+    } else {
+      sfx.feathers(bx + r, by, 12, 80);
+      sfx.burst(bx + r, by, 14, [C.white, C.goldLight], 90);
+    }
   }
   sstate.lastPhase = game.phase;
 
@@ -1093,7 +1264,35 @@ export function drawSoloPixel(ctx: B, w: number, h: number, game: Game, bus: Inp
 
   const frame =
     game.phase === 'ready' ? [0, 1, 2, 1][Math.floor(t * 8) % 4] : game.phase === 'crashed' ? 1 : wingFrame(game.wing[0]);
-  bobSprite(bx, by, sstate.tilt, frame);
+  if (game.phase !== 'crashed') bobSprite(bx, by, sstate.tilt, frame);
+  else {
+    // Bonk: flat against the brass for a stunned moment, then he peels off, drops and lands as a
+    // pancake. Splat: straight to the pancake. Either way, stars go round.
+    const since = game.crashedFor;
+    const STUCK = 0.3;
+    const DROP = 0.5;
+    const restY = floorY - 5;
+    const fell = game.crashKind === 'floor' ? since : since - STUCK - DROP;
+    if (game.crashKind !== 'floor' && since < STUCK) {
+      impactRays(bx + r, sstate.crashY, since);
+      bobSprite(bx + 4 + Math.round((rnd() * 2 - 1) * 1.5), sstate.crashY + Math.round((rnd() * 2 - 1) * 1.5), 0, 1, 1, false, 0.5, 1.3);
+    } else if (fell < 0) {
+      const k = (since - STUCK) / DROP;
+      bobSprite(bx - 8 * k, sstate.crashY + (restY - sstate.crashY) * k * k, -k * 9, 1);
+    } else {
+      if (!sstate.landed) {
+        sstate.landed = true;
+        sfx.shake = 0.3;
+        sfx.punch = 0.6;
+        sfx.dust(bx - 8, floorY, 24);
+        sfx.feathers(bx - 8, floorY - r, 8, 70);
+      }
+      const w = wobble(fell);
+      const px = game.crashKind === 'floor' ? bx : bx - 8;
+      bobSprite(px, restY + 1, 0, 1, 1, false, 1.5 + 0.5 * w, 0.42 - 0.14 * w);
+      if (fell > 0.2) dizzyStars(px, restY - 12, since);
+    }
+  }
   sfx.draw();
 
   if (game.phase !== 'crashed') bigTxt(`${game.metres.toFixed(1)}M`, cx, 22, 4, C.white);
@@ -1116,13 +1315,13 @@ export function drawSoloPixel(ctx: B, w: number, h: number, game: Game, bus: Inp
     txt('FASTER: CLIMB   SLOWER: SINK', cx, floorY - 21, 1, C.panelEdge, null);
   }
   if (game.phase === 'crashed')
-    drawCrashPanel(W, H, game.crashedFor, `${game.metres.toFixed(1)}M`, game.reason, game.metres >= best && game.metres > 0, `BEST ${best.toFixed(1)}M`, '', game.headline);
+    drawCrashPanel(W, H, game.crashedFor, `${game.metres.toFixed(1)}M`, game.reason, game.metres >= best && game.metres > 0, `BEST ${best.toFixed(1)}M`, '', game.headline, CARD_DELAY[game.crashKind ?? 'floor']);
 
   if (sfx.flash > 0) {
     b.fillStyle = 'rgba(255, 255, 255, 0.85)';
     b.fillRect(0, 0, W, H);
   }
-  present(ctx, w, h, sfx.shake);
+  present(ctx, w, h, sfx.shake, sfx.punch);
 }
 
 // ---------- Title ----------
