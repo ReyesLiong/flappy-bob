@@ -75,8 +75,8 @@ const mediumSolo: Partial<typeof config> = {
 const mediumWings: Partial<typeof wingsConfig> = {
   flat: false,
   speed: 1.7,
-  hoopRadius: 0.25,
-  hoopRadiusMin: 0.18,
+  hoopRadius: 0.28,
+  hoopRadiusMin: 0.21,
   hoopShrink: 0.003,
   hoopXRange: 0.3,
   hoopXStep: 0.22,
