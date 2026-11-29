@@ -54,10 +54,9 @@ let stilled = false;
 
 const current = () => (mode === 'solo' ? game : wings);
 
-// Tutorial: the first Wings flight on this laptop is a practice where nothing can crash Bob.
-// It walks through the controls one step at a time, each step passing when the player does it
-// (or after a while, so nobody gets stuck), then starts the real game. T on the title replays
-// it, Enter or Esc skips it.
+// Demo: a playground before the real game. The normal game, but nothing can crash Bob. It ends
+// once the player has flown through a few hoops, then the real game starts. T on the title
+// starts it, Enter or Esc skips it.
 const TUTORIAL_DONE = 'flappybob.tutorial';
 interface Tutorial {
   step: number;
@@ -70,13 +69,12 @@ let tutorial: Tutorial | null = null;
 // Two modes: the demo (this guided practice) and the normal game. The title's MODE button
 // switches. A laptop that has never seen the demo starts on it, and finishing it moves to normal.
 let demoMode = !localStorage.getItem(TUTORIAL_DONE);
-const STEPS = 5;
 
 function startTutorial() {
   if (mode !== 'wings') setMode('wings');
   // Before the reset, so the practice starts with no hoops in the sky.
   wings.practice = true;
-  wings.hoopsOn = false;
+  wings.hoopsOn = true;
   fresh();
   tutorial = { step: 0, t: 0, hold: 0, flaps: [0, 0], hoops: 0 };
   screen = 'play';
@@ -98,57 +96,36 @@ function endTutorial(done: boolean, play: boolean) {
   }
 }
 
-/** Moves the tutorial on and returns what to show. */
-function tutorialStep(dt: number, hands: boolean): Coach {
+/**
+ * The demo is a playground, not a lesson: the normal game with nothing able to crash Bob.
+ * It runs until the player has flown through HOOPS_TO_PASS hoops (or for PLAY_LIMIT seconds,
+ * so nobody gets stuck), then the real game starts. Returns what to show.
+ */
+const HOOPS_TO_PASS = 3;
+const PLAY_LIMIT = 75;
+function tutorialStep(dt: number, _hands: boolean): Coach {
   const tu = tutorial!;
   tu.t += dt;
-  let progress = 0;
-  const holdFor = (ok: boolean, secs: number) => {
-    tu.hold = ok ? tu.hold + dt : 0;
-    return tu.hold / secs;
-  };
-  if (tu.step === 0) progress = Math.min(tu.flaps[0], 4) / 8 + Math.min(tu.flaps[1], 4) / 8;
-  else if (tu.step === 1) progress = holdFor(wings.x > 0.12, 0.6);
-  else if (tu.step === 2) progress = holdFor(wings.x < -0.12, 0.6);
-  else if (tu.step === 3) progress = holdFor(Math.abs(wings.x) < 0.1 && wings.inSync, 1.5);
-  else if (tu.step === 4) progress = (wings.threaded - tu.hoops) / 3;
-  else progress = tu.t / 2.5;
-  const limit = tu.step === 4 ? 35 : 20; // seconds before a step lets the player through anyway
-  if (progress >= 1 || (tu.step < STEPS && tu.t > limit)) {
-    tu.step++;
-    tu.t = 0;
-    tu.hold = 0;
-    progress = 0;
-    sound.hoop(true);
-    if (tu.step === 4) {
-      wings.hoopsOn = true;
-      tu.hoops = wings.threaded;
-    }
-    if (tu.step > STEPS) {
-      endTutorial(true, true);
-      return { title: '', line: '', foot: '', progress: 0 };
+  if (tu.step === 0) {
+    const through = wings.threaded - tu.hoops;
+    if (through >= HOOPS_TO_PASS || tu.t > PLAY_LIMIT) {
+      tu.step = 1;
+      tu.t = 0;
+      sound.hoop(true);
+    } else {
+      return {
+        title: 'PLAYGROUND',
+        line: 'NOTHING CAN CRASH YOU HERE',
+        foot: `${through}/${HOOPS_TO_PASS} HOOPS TO START   ENTER SKIPS`,
+        progress: through / HOOPS_TO_PASS,
+      };
     }
   }
-  const text: [string, string][] = hands
-    ? [
-        ['FLAP BOTH HANDS', 'EACH STROKE FLAPS ONE WING'],
-        ['LEFT HAND FASTER', 'LEFT WING FASTER: BOB SLIDES RIGHT'],
-        ['NOW THE RIGHT HAND', 'RIGHT WING FASTER: BOB SLIDES LEFT'],
-        ['MATCH THEM AGAIN', 'IN SYNC: BOB FLIES STRAIGHT'],
-        ['FLY THROUGH 3 HOOPS', 'NOTHING CAN CRASH YOU IN PRACTICE'],
-        ['READY! HERE WE GO', 'THIS TIME THE HOOPS BITE'],
-      ]
-    : [
-        ['SWING BOTH WEIGHTS', 'EACH SWING FLAPS ONE WING'],
-        ['SHORTEN THE LEFT STRING', 'LEFT WING FASTER: BOB SLIDES RIGHT'],
-        ['NOW SHORTEN THE RIGHT', 'RIGHT WING FASTER: BOB SLIDES LEFT'],
-        ['MATCH THEM AGAIN', 'IN SYNC: BOB FLIES STRAIGHT'],
-        ['FLY THROUGH 3 HOOPS', 'NOTHING CAN CRASH YOU IN PRACTICE'],
-        ['READY! HERE WE GO', 'THIS TIME THE HOOPS BITE'],
-      ];
-  const [title, line] = text[tu.step];
-  const foot = tu.step < STEPS ? `PRACTICE ${tu.step + 1}/${STEPS}   ENTER SKIPS` : 'GOOD LUCK';
-  return { title, line, foot, progress };
+  if (tu.t > 2.5) {
+    endTutorial(true, true);
+    return { title: '', line: '', foot: '', progress: 0 };
+  }
+  return { title: 'READY', line: 'THIS TIME THE HOOPS BITE', foot: 'GOOD LUCK', progress: tu.t / 2.5 };
 }
 
 // Every input source arrives here as a flap.

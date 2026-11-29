@@ -47,7 +47,7 @@ export class WingsGame {
   flightTime = 0;
   syncTime = 0;
 
-  /** Practice (the tutorial): nothing can crash Bob, height holds itself and the hoops are level. */
+  /** Practice (the demo playground): the normal game, but nothing can crash Bob. */
   practice = false;
   /** Practice only: hoops stay away until the tutorial asks for them. */
   hoopsOn = true;
@@ -185,7 +185,7 @@ export class WingsGame {
     this.flightTime += dt;
     if (this.inSync) this.syncTime += dt;
 
-    if (wc.flat || this.practice) {
+    if (wc.flat) {
       // Easy: height looks after itself, the weights only steer.
       this.vy = 0;
       this.y = 0.5;
@@ -206,7 +206,12 @@ export class WingsGame {
       this.x = clamp(this.x, -wc.xMax, wc.xMax);
       this.vx = 0;
     }
-    if (this.y > config.floor - r) return this.crash('floor');
+    if (this.y > config.floor - r) {
+      if (!this.practice) return this.crash('floor');
+      // Practice: Bob skims the ground instead of crashing.
+      this.y = config.floor - r;
+      this.vy = Math.min(0, this.vy);
+    }
 
     // Faster as the hoops go by.
     const step = (wc.speed + (wc.speedMax - wc.speed) * clamp(this.threaded / wc.rampHoops, 0, 1)) * dt;
@@ -248,7 +253,7 @@ export class WingsGame {
       let y = 0.5;
       if (last && !easy) {
         x = clamp(last.x + (Math.random() * 2 - 1) * wc.hoopXStep * reach, -wc.hoopXRange * reach, wc.hoopXRange * reach);
-        if (!wc.flat && !this.practice) y = clamp(last.y + (Math.random() * 2 - 1) * wc.hoopYStep * reach, wc.hoopYMin, wc.hoopYMax);
+        if (!wc.flat) y = clamp(last.y + (Math.random() * 2 - 1) * wc.hoopYStep * reach, wc.hoopYMin, wc.hoopYMax);
       }
       this.hoops.push({ d, x, y, r, done: false });
       this.count++;

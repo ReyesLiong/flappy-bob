@@ -1135,18 +1135,18 @@ export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bu
   }
 
   if (coach) {
-    const pw = Math.min(W - 10, 300);
-    panel(cx - pw / 2, H - 62, pw, 54);
-    txt(coach.title, cx, H - 49, 2, C.ink, null);
-    txt(coach.line, cx, H - 35, 1, C.panelEdge, null);
+    // A slim strip, so Bob stays in view when he is low.
+    const pw = Math.min(W - 10, 270);
+    panel(cx - pw / 2, H - 40, pw, 33);
+    txt(`${coach.title}: ${coach.line}`, cx, H - 31, 1, C.ink, null);
     const bw = 120;
     const bx = Math.round(cx - bw / 2);
-    roundRect(bx - 1, H - 29, bw + 2, 6, 1, C.ink);
+    roundRect(bx - 1, H - 25, bw + 2, 6, 1, C.ink);
     b.fillStyle = C.cream;
-    b.fillRect(bx, H - 28, bw, 4);
+    b.fillRect(bx, H - 24, bw, 4);
     b.fillStyle = C.left;
-    b.fillRect(bx, H - 28, Math.round(bw * clamp(coach.progress, 0, 1)), 4);
-    txt(coach.foot, cx, H - 16, 1, C.ink, null);
+    b.fillRect(bx, H - 24, Math.round(bw * clamp(coach.progress, 0, 1)), 4);
+    txt(coach.foot, cx, H - 14, 1, C.panelEdge, null);
   } else if (game.phase === 'ready') {
     const pw = Math.min(W - 10, 284);
     panel(cx - pw / 2, H - 76, pw, 66);
@@ -1449,7 +1449,7 @@ export function drawTitlePixel(ctx: B, w: number, h: number, time: number, demo:
   const pw = 150;
   place('play', cx - pw / 2, 138, pw, 34, true);
   txt(demo ? 'PLAY DEMO' : 'PLAY', cx, 149, 2, C.ink, null);
-  txt(demo ? 'PRACTICE: NO CRASHES' : 'FLY THROUGH THE HOOPS', cx, 162, 1, C.ink, null);
+  txt(demo ? 'PLAYGROUND: NO CRASHES' : 'FLY THROUGH THE HOOPS', cx, 162, 1, C.ink, null);
 
   const blink = Math.floor(time * 2.5) % 2 === 0;
   if (menu.camera) {
