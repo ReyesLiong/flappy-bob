@@ -1203,10 +1203,12 @@ export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bu
 export interface Menu {
   camera: boolean;
   hands: boolean;
-  /** 0 to 1: how far through the swing-to-start or swing-to-fly-again hold. */
+  /** Unused since the swing-to-start hold was removed. Kept so the hold bar code still compiles. */
   hold: number;
+  /** True when the weights are quiet, so pulling one back and letting go will start the game. */
+  armed: boolean;
 }
-const NO_MENU: Menu = { camera: false, hands: false, hold: 0 };
+const NO_MENU: Menu = { camera: false, hands: false, hold: 0, armed: false };
 
 /** A prompt for the weights, with a bar that fills while they keep swinging. */
 function holdPrompt(cx: number, y: number, label: string, hold: number, blink: boolean) {
@@ -1263,8 +1265,9 @@ function drawCrashPanel(W: number, H: number, since: number, score: string, reas
     titleButtons.push({ id: 'quit', x: cx + 3, y: by, w: bw, h: 17 });
     if (menu.camera && since > 2.5) {
       // The weights can restart too: keep swinging to fill the bar, or stop them and swing again.
-      const label = menu.hold > 0 ? 'KEEP GOING TO FLY AGAIN' : menu.hands ? 'OR FLAP TO FLY AGAIN' : 'OR SWING TO FLY AGAIN';
-      holdPrompt(cx, by + 27, label, menu.hold, Math.floor(since * 2.5) % 2 === 0);
+      // The weights can restart too, by the release gesture. They have to be stopped first.
+      const label = menu.hands ? 'OR FLAP A HAND' : menu.armed ? 'OR PULL A WEIGHT BACK AND LET GO' : 'OR STOP THE WEIGHTS, PULL ONE BACK AND LET GO';
+      txt(label, cx, by + 27, 1, C.white);
     }
   }
 }
@@ -1496,8 +1499,7 @@ export function drawTitlePixel(ctx: B, w: number, h: number, time: number, demo:
   const blink = Math.floor(time * 2.5) % 2 === 0;
   if (menu.camera) {
     // The weights start the game: swing them and the bar fills.
-    if (menu.hold > 0 || blink) txt(menu.hands ? 'OR FLAP TO START' : 'OR SWING BOTH WEIGHTS', cx, 182, 1, C.white);
-    holdPrompt(cx, 188, '', menu.hold, false);
+    txt(menu.hands ? 'OR FLAP A HAND' : menu.armed ? 'OR PULL A WEIGHT BACK AND LET GO' : 'OR STOP THE WEIGHTS, PULL ONE BACK AND LET GO', cx, 183, 1, C.white);
   } else if (blink) txt('OR PRESS SPACE', cx, 183, 1, C.white);
 
   // Two small switches where the key list used to be.

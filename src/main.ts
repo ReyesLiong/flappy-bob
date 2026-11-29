@@ -41,17 +41,20 @@ const cameraFlies = () => tracker.running && tracker.settings.some((t) => t.targ
 const bestKey = (m: Mode) => (m === 'wings' ? 'flappybob.best.wings.v2' : 'flappybob.best');
 const best = (m: Mode) => Number(localStorage.getItem(bestKey(m)) ?? 0) || 0;
 
-// The weights also work the menus, so nobody has to reach for the keyboard.
-// Title: swing for HOLD_START seconds to start.
-// After a crash, once the result card is up: keep swinging for HOLD_AGAIN seconds to fly again,
-// or stop the weights and swing them again, which restarts at once.
-const HOLD_START = 1.5;
-const HOLD_AGAIN = 3;
-const CARD_UP = 2.5; // seconds after a crash before the weights can restart, so the result is seen
-const STILL = 1; // seconds without a flap that count as the weights being stopped
+// The weights also work the menus, by one deliberate gesture: pull a weight out to the side
+// and let it go. Seen by the camera that is a weight that was quiet (no flaps for QUIET seconds,
+// because it was hanging or held) and then makes a wide first swing (RELEASE_PX or more each
+// side, wider than the small swings used to fly). Weights that are simply left swinging do
+// nothing on a menu, so a game never starts or restarts by itself.
+const CARD_UP = 2.5; // seconds after a crash before the gesture can restart, so the result is seen
+const QUIET = 1; // seconds without a flap that count as the weights being stopped
+const RELEASE_PX = 28; // half-width of the first swing, in tracker pixels, that counts as a release
+// After a start, the flight waits for both wings (or WAIT_BOTH seconds), so letting go of one
+// weight does not send Bob off sideways before the other is moving.
+const WAIT_BOTH = 2.5;
+let readySeen: [boolean, boolean] = [false, false];
+let readyAt = 0;
 let lastSwingAt = -1e9; // game clock time of the last flap the camera saw
-let menuHold = 0;
-let stilled = false;
 
 const current = () => (mode === 'solo' ? game : wings);
 
@@ -131,9 +134,15 @@ function tutorialStep(dt: number, _hands: boolean): Coach {
 
 // Every input source arrives here as a flap.
 bus.onFlap((e) => {
-  if (e.source === 'tracker') lastSwingAt = clock;
+  // The release gesture: this weight was quiet, and its first swing is a wide one.
+  let released = false;
+  if (e.source === 'tracker') {
+    const i = e.wing === 'right' ? 1 : 0;
+    released = clock - lastSwingAt > QUIET && (tracker.control === 'hands' || tracker.swings[i].amp >= RELEASE_PX);
+    lastSwingAt = clock;
+  }
   if (screen === 'title') {
-    if (e.source === 'keyboard' && e.wing === 'both') startPlay();
+    if ((e.source === 'keyboard' && e.wing === 'both') || released) startPlay();
     return;
   }
   if (screen !== 'play' || paused) return;
@@ -141,10 +150,16 @@ bus.onFlap((e) => {
   if (mode === 'solo' && e.source === 'tracker' && e.wing === 'right' && tracker.settings[0].target) return;
   const g = current();
   if (g.phase === 'crashed') {
-    // A key restarts here. The weights restart through menuStep, which waits for the result
-    // card first, so a still swinging weight cannot skip it.
+    // A key restarts here, or the release gesture once the result card has been seen.
     if (e.source === 'keyboard' && e.wing === 'both' && g.crashedFor > 0.6) fresh();
+    else if (released && g.crashedFor > CARD_UP) fresh();
     return;
+  }
+  if (g.phase === 'ready' && e.source === 'tracker' && mode === 'wings' && tracker.control === 'weights') {
+    // Wait for the second weight before taking off.
+    if (!readyAt) readyAt = clock;
+    readySeen[e.wing === 'right' ? 1 : 0] = true;
+    if (!(readySeen[0] && readySeen[1]) && clock - readyAt < WAIT_BOTH) return;
   }
   if (tutorial) {
     if (e.wing !== 'right') tutorial.flaps[0]++;
@@ -164,39 +179,13 @@ function startPlay() {
 /** New attempt: reset the game and put the simulated strings back to the hover length, in step. */
 function fresh() {
   paused = false;
-  menuHold = 0;
-  stilled = false;
+  readySeen = [false, false];
+  readyAt = 0;
   current().reset();
   for (const s of [simL, simR]) {
     s.model.lengthCm = 25;
     s.model.phase = 0;
   }
-}
-
-/** Lets the swinging weights start the game and fly again. Returns 0 to 1 for the progress bar. */
-function menuStep(dt: number): number {
-  const swinging = clock - lastSwingAt < 0.8;
-  const g = current();
-  if (screen === 'title') {
-    menuHold = swinging ? menuHold + dt : 0;
-    if (menuHold >= HOLD_START) startPlay();
-    return menuHold / HOLD_START;
-  }
-  if (screen === 'play' && g.phase === 'crashed' && g.crashedFor > CARD_UP) {
-    if (!swinging) {
-      menuHold = 0;
-      if (clock - lastSwingAt > STILL) stilled = true;
-    } else if (stilled) {
-      fresh();
-    } else {
-      menuHold += dt;
-      if (menuHold >= HOLD_AGAIN) fresh();
-    }
-    return menuHold / HOLD_AGAIN;
-  }
-  menuHold = 0;
-  stilled = false;
-  return 0;
 }
 
 /** Back to the title from anywhere, leaving the demo if it was running. */
@@ -304,6 +293,13 @@ canvas.addEventListener('click', (e) => {
   if (p) tracker.sampleAt(p.x, p.y);
 });
 
+const mouse = { x: 0, y: 0, seen: false };
+window.addEventListener('mousemove', (e) => {
+  mouse.x = e.clientX;
+  mouse.y = e.clientY;
+  mouse.seen = true;
+});
+
 let cssW = 0;
 let cssH = 0;
 function resize() {
@@ -351,7 +347,7 @@ function frame(now: number) {
   }
   tracker.update(now, dt, pullL, pullR);
   const camera = cameraFlies();
-  const menu = { camera, hands: tracker.control === 'hands', hold: camera && !paused ? menuStep(dt) : 0 };
+  const menu = { camera, hands: tracker.control === 'hands', hold: 0, armed: clock - lastSwingAt > QUIET };
 
   if (screen === 'play' && mode === 'solo') {
     const wasFlying = game.phase === 'flying';
@@ -378,6 +374,26 @@ function frame(now: number) {
     drawCalibration(ctx, cssW, cssH, tracker, truth);
   } else {
     drawTitlePixel(ctx, cssW, cssH, clock, demoMode, tracker.running, menu);
+  }
+
+  // A big pixel pointer on the player's screens, easier to find than the system one.
+  const ownCursor = screen !== 'calibrate';
+  canvas.style.cursor = ownCursor ? 'none' : 'default';
+  if (ownCursor && mouse.seen) {
+    const k = (cssH / 240) * 1.5; // one arrow unit, in page pixels
+    const pts = [[0, 0], [0, 11], [3, 8.2], [5.2, 13], [7.4, 12], [5.2, 7.4], [9, 7.4]];
+    ctx.save();
+    ctx.translate(mouse.x, mouse.y);
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => (i ? ctx.lineTo(x * k, y * k) : ctx.moveTo(x * k, y * k)));
+    ctx.closePath();
+    ctx.lineJoin = 'miter';
+    ctx.lineWidth = k * 2.2;
+    ctx.strokeStyle = '#2b1d14';
+    ctx.stroke();
+    ctx.fillStyle = '#ffd84a';
+    ctx.fill();
+    ctx.restore();
   }
 
   if (debug) {

@@ -28,7 +28,7 @@ Then open http://localhost:5173 in Chrome. Node version is in `.nvmrc` (`fnm use
 | R | Back to the title |
 | D | Debug overlay |
 
-The weights also work the menus when the camera is on. On the title, swing for 1.5 seconds to start. After a crash, keep swinging for 3 seconds to fly again, or stop the weights and swing them again to restart at once. Stopped weights leave the result on screen.
+The weights also work the menus when the camera is on: pull a weight out to the side and let it go. That starts the game from the title and flies again after a crash. Weights that are just left swinging do nothing, so stop them first. The on screen buttons do the same with a click.
 
 State: Wings is the default mode. The tracker follows two green weights, the left wing's in the left half of the picture and the right wing's in the right half, and has been tested on a synthetic picture, not yet on real weights. If the rig fails, the same two colours held in the hands and flapped up and down fly Bob (H on the camera check). Solo is the fallback (git tag `solo-draft-1`). See PLAN.md for the rig and what comes next.
 
