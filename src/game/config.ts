@@ -64,7 +64,7 @@ export const wingsConfig = {
   rampFull: 12,
   // A helping hand: Bob is drawn towards the middle of the next hoop, like a spring of this
   // strength. Full at the start, fading with the difficulty to nothing at rampFull hoops.
-  assist: 1.7,
+  assist: 1.45,
   easeStart: 0.35, // share of the full range and steps that the first hoops use
   /** Bob holds his height by himself and every hoop is level. Off in the normal game, kept for tuning. */
   flat: false,
