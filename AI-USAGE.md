@@ -70,3 +70,4 @@ Be honest and specific: what the AI did, and what the humans decided, designed o
 | Sun 18:15 | Claude Code | Weakened the steering nudge again, by about 14 percent at every stage (strength 1.45 to 1.25). Not flown. | Reyes asked for slightly less aim assist. |
 | Sun 18:20 | Claude Code | Set the aim assist to start at strength 1 and fade slowly on its own schedule, in a straight line to nothing at hoop 20, instead of following the steeper difficulty ramp. Not flown. | Reyes asked for the aim assist to start at 1 and decrease slowly. Ending it at hoop 20 is Claude's choice. |
 | Sun 18:25 | Claude Code | Made the aim assist run out at hoop 9 (it was fading to hoop 20). Not flown. | Reyes asked for no aim assist by hoop 9. |
+| Sun 18:30 | Claude Code | Set the aim assist to a steady 0.9 for the first 6 hoops, then a straight fade to nothing at hoop 12. Checked the values at each hoop by calculation. Not flown. | Reyes specified the numbers. |

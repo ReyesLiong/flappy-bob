@@ -63,10 +63,11 @@ export const wingsConfig = {
   rampKnee: 6,
   rampFull: 12,
   // A helping hand: Bob is drawn towards the middle of the next hoop, like a spring of this
-  // strength. It has its own slow fade, separate from the difficulty: full at the start, falling
-  // in a straight line to nothing after assistHoops hoops.
-  assist: 1,
-  assistHoops: 9,
+  // strength. It has its own schedule, separate from the difficulty: full strength until
+  // assistHold hoops have been passed, then a straight line down to nothing at assistHoops.
+  assist: 0.9,
+  assistHold: 6,
+  assistHoops: 12,
   easeStart: 0.35, // share of the full range and steps that the first hoops use
   /** Bob holds his height by himself and every hoop is level. Off in the normal game, kept for tuning. */
   flat: false,
