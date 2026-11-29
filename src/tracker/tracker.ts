@@ -6,7 +6,7 @@ import { SyntheticCamera } from './synthetic';
 
 const W = 640;
 const H = 360;
-const STORE = 'flappybob.tracker.v3'; // v3: starts from the built-in colours, older saves are dropped
+const STORE = 'flappybob.tracker.v4'; // v4: both weights green, older saves are dropped
 const CONTROL = 'flappybob.control';
 const WINGS: [Wing, Wing] = ['left', 'right'];
 const noBlob = (): Blob => ({ found: false, x: 0, y: 0, count: 0, stray: 0, moving: 0 });
@@ -20,7 +20,8 @@ export type TrackerStatus = 'off' | 'starting' | 'camera' | 'synthetic' | 'error
 
 /**
  * Camera frames in, weight positions and flap events out.
- * Two weights, told apart by colour: slot 0 is the left wing (green), slot 1 the right wing (red).
+ * Two green weights, told apart by side: slot 0 is the left wing (left half of the picture),
+ * slot 1 the right wing (right half).
  */
 export class Tracker {
   readonly W = W;
@@ -245,7 +246,7 @@ export class Tracker {
   /** Forget both colours. */
   clearTargets() {
     for (const i of [0, 1] as const) {
-      // Back to the built-in green and red.
+      // Back to the built-in green.
       this.settings[i] = defaultSettings(i);
       this.stay[i].fill(0);
       this.lastGood[i] = null;
@@ -285,10 +286,12 @@ export class Tracker {
     for (const i of [0, 1] as const) {
       const s = this.settings[i];
       const home = s.homeX;
-      if (this.control === 'hands') s.zone = i === 0 ? { x0: 0, y0: 0, x1: 0.55, y1: 1 } : { x0: 0.45, y0: 0, x1: 1, y1: 1 };
-      else if (home !== null) s.zone = { x0: Math.max(0, home - BAND), y0: 0, x1: Math.min(1, home + BAND), y1: 1 };
-      // Not clicked yet (built-in colours): each weight is looked for in its own half.
-      else s.zone = i === 0 ? { x0: 0, y0: 0, x1: 0.55, y1: 1 } : { x0: 0.45, y0: 0, x1: 1, y1: 1 };
+      // Both weights are the same green, so the two zones must never overlap: each stays in its
+      // own half of the picture, split down the middle.
+      const lo = i === 0 ? 0 : 0.5;
+      const hi = i === 0 ? 0.5 : 1;
+      if (this.control === 'weights' && home !== null) s.zone = { x0: Math.max(lo, home - BAND), y0: 0, x1: Math.min(hi, home + BAND), y1: 1 };
+      else s.zone = { x0: lo, y0: 0, x1: hi, y1: 1 };
       this.swings[i].strokes = this.control === 'hands';
     }
   }

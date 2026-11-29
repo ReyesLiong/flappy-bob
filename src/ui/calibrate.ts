@@ -11,7 +11,7 @@ let overlayData: ImageData | null = null;
 const SLOT_NAME = ['left', 'right'];
 const SLOT_RGB: [number, number, number][] = [
   [80, 255, 120],
-  [255, 90, 80],
+  [255, 200, 60],
 ];
 const SLOT_CSS = SLOT_RGB.map(([r, g, b]) => `rgb(${r}, ${g}, ${b})`);
 
@@ -185,7 +185,7 @@ export function drawCalibration(ctx: Ctx, w: number, h: number, tracker: Tracker
   ctx.fillStyle = INK;
   let hy = view.y + view.h + small;
   const help = [
-    'Green and red are built in. If one is missed, hold it still and click it: green in the left half, red in the right.',
+    'Both weights are green, told apart by side: keep each in its own half. If one is missed, hold it still and click it.',
     '[ and ] tighten or loosen the match.   Backspace goes back to the built-in colours.   H: weights or hands.',
     'V switches to a synthetic test picture (W/S and arrows up/down pull its strings).   C or Esc goes back.',
   ];

@@ -1,10 +1,10 @@
 import { PendulumModel } from '../input/sim';
 
 // The same colours as the real weights (see PRESETS in colour.ts), so the built-in colours find them.
-const COLOURS = ['#367365', '#a3493e']; // left weight green, right weight red
+const COLOURS = ['#367365', '#367365']; // both weights green, like the real ones
 
 /**
- * A fake camera picture: a green and a red weight swinging in front of legs and clutter.
+ * A fake camera picture: two green weights swinging in front of legs and clutter.
  * The red jumper is bigger than the red weight and almost the same colour, on purpose.
  * It lets the tracker be tested end to end with no camera and no rig.
  */

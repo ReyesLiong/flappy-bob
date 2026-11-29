@@ -46,8 +46,9 @@ const C = {
   panelEdge: '#7a4a1e',
   red: '#e8453c',
   green: '#3c9a3c',
-  left: '#35c24a', // the left weight is green
-  right: '#e8453c', // the right weight is red
+  // Both real weights are green. On screen each wing keeps its own colour so they read apart.
+  left: '#35c24a', // left wing: green
+  right: '#ffb52e', // right wing: gold
   title: '#ffd84a',
 };
 

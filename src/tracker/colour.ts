@@ -33,17 +33,15 @@ export interface Blob {
 }
 
 /**
- * The built-in colours, measured from photos of the real weights at the venue (Sun 29 Nov):
- * slot 0 is the green weight (left wing), slot 1 the red weight (right wing). The tracker
- * starts with these, so it works before anyone clicks. A click on the camera check replaces them.
- * Red is matched tightly on purpose: the wallpaper, skin and the chairs are all reddish, and
- * at this tolerance the weight is about ten times bigger than anything else that matches.
- * Sizes are for the 640 by 360 frame with the camera about as far away as in the photos.
+ * The built-in colour, measured from photos of the real green weight at the venue (Sun 29 Nov).
+ * Both weights are green (decided Sun 13:05: nothing else in the hall is, while red lost to the
+ * walls and to faces). They are told apart by where they are: the left wing's weight hangs in
+ * the left half of the picture, the right wing's in the right half. The tracker starts with
+ * this colour, so it works before anyone clicks. A click on the camera check replaces it.
+ * Size is for the 640 by 360 frame with the camera about as far away as in the photos.
  */
-const PRESETS = [
-  { target: { h: 166, s: 0.53, v: 0.45 }, hueTol: 10, size: 205, satMin: 0.37 },
-  { target: { h: 7, s: 0.62, v: 0.64 }, hueTol: 8, size: 210, satMin: 0.47 },
-] as const;
+const GREEN = { target: { h: 166, s: 0.53, v: 0.45 }, hueTol: 10, size: 205, satMin: 0.37 } as const;
+const PRESETS = [GREEN, GREEN] as const;
 
 export const defaultSettings = (slot: 0 | 1): TrackSettings => ({
   target: { ...PRESETS[slot].target },
@@ -261,9 +259,9 @@ const STILL = 90;
 const STILL_MAX = 180;
 /** A clicked object smaller than this is not a weight: the click is refused. */
 export const MIN_SAMPLE = 60;
-const CHANGED = 60;
+const CHANGED = 60; // red + green + blue change since the last frame that counts as movement
 /** Share of a patch that must have changed since the last frame for it to count as moving. */
-export const MOVING = 0.04; // red + green + blue change since the last frame that counts as movement
+export const MOVING = 0.04;
 
 // Scratch space, reused every frame.
 let raw = new Uint8Array(0);
