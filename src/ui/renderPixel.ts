@@ -1406,7 +1406,19 @@ export function drawSoloPixel(ctx: B, w: number, h: number, game: Game, bus: Inp
 
 // ---------- Title ----------
 
-export function drawTitlePixel(ctx: B, w: number, h: number, time: number, mode: 'solo' | 'wings', simOn: boolean, cameraOn: boolean, difficulty: 'easy' | 'medium' | 'hard' = 'hard', menu: Menu = NO_MENU) {
+/** Where the title's buttons were last drawn, in buffer pixels, so a click can find them. */
+export type TitleButton = 'play' | 'mode' | 'camera';
+const titleButtons: { id: TitleButton; x: number; y: number; w: number; h: number }[] = [];
+
+/** Which title button is under a click at page position px, py, if any. h is the page height. */
+export function titleHit(px: number, py: number, h: number): TitleButton | null {
+  const x = (px * LH) / h;
+  const y = (py * LH) / h;
+  for (const t of titleButtons) if (x >= t.x && x <= t.x + t.w && y >= t.y && y <= t.y + t.h) return t.id;
+  return null;
+}
+
+export function drawTitlePixel(ctx: B, w: number, h: number, time: number, demo: boolean, cameraOn: boolean, menu: Menu = NO_MENU) {
   const W = begin(w, h);
   const H = LH;
   const S = Math.round(H * 0.84);
@@ -1427,27 +1439,30 @@ export function drawTitlePixel(ctx: B, w: number, h: number, time: number, mode:
   const flap = [0, 1, 2, 1][Math.floor(time * 8) % 4];
   bobSprite(cx, 108 + Math.round(Math.sin(time * 3) * 3), 0, flap, 2, false);
 
-  const modes = [
-    { id: 'solo', key: '1', name: 'SOLO', line: 'ONE WEIGHT, SIDE VIEW' },
-    { id: 'wings', key: '2', name: 'WINGS', line: 'ONE WEIGHT PER WING' },
-  ] as const;
-  const bw = Math.min(140, Math.floor((W - 30) / 2));
-  modes.forEach((m, i) => {
-    const bx = cx + (i === 0 ? -1 : 1) * (bw / 2 + 6);
-    const on = m.id === mode;
-    button(bx - bw / 2, 140, bw, 32, on);
-    txt(`${m.key} ${m.name}`, bx, 151, 2, on ? C.ink : '#7a6a54', null);
-    txt(m.line, bx, 164, 1, on ? C.ink : '#7a6a54', null);
-  });
+  titleButtons.length = 0;
+  const place = (id: TitleButton, x: number, y: number, bw: number, bh: number, on: boolean) => {
+    button(x, y, bw, bh, on);
+    titleButtons.push({ id, x, y, w: bw, h: bh });
+  };
+
+  // One way in: a big play button. The weights, Space and a click all press it.
+  const pw = 150;
+  place('play', cx - pw / 2, 138, pw, 34, true);
+  txt(demo ? 'PLAY DEMO' : 'PLAY', cx, 149, 2, C.ink, null);
+  txt(demo ? 'PRACTICE: NO CRASHES' : 'FLY THROUGH THE HOOPS', cx, 162, 1, C.ink, null);
 
   const blink = Math.floor(time * 2.5) % 2 === 0;
   if (menu.camera) {
     // The weights start the game: swing them and the bar fills.
-    if (menu.hold > 0 || blink) txt(menu.hands ? 'FLAP TO START' : 'SWING TO START', cx, 181, 2, C.white);
-    holdPrompt(cx, 186, '', menu.hold, false);
-  } else if (blink) txt('PRESS SPACE', cx, 187, 2, C.white);
-  const input = cameraOn ? 'CAMERA ON' : simOn ? 'SIM PENDULUMS' : 'KEYBOARD';
-  txt(`E: ${difficulty.toUpperCase()}   INPUT: ${input}`, cx, floorY + 20, 1, C.cream, C.soilDark);
-  txt('P SIM  W/S LEFT  UP/DOWN RIGHT  C CAMERA  M MUTE  T PRACTICE', cx, floorY + 31, 1, C.cream, C.soilDark);
+    if (menu.hold > 0 || blink) txt(menu.hands ? 'OR FLAP TO START' : 'OR SWING BOTH WEIGHTS', cx, 182, 1, C.white);
+    holdPrompt(cx, 188, '', menu.hold, false);
+  } else if (blink) txt('OR PRESS SPACE', cx, 183, 1, C.white);
+
+  // Two small switches where the key list used to be.
+  const sw = 104;
+  place('mode', cx - sw - 4, floorY + 13, sw, 16, false);
+  txt(demo ? 'MODE: DEMO' : 'MODE: NORMAL', cx - sw / 2 - 4, floorY + 20, 1, C.ink, null);
+  place('camera', cx + 4, floorY + 13, sw, 16, cameraOn);
+  txt(cameraOn ? 'CAMERA: ON' : 'CAMERA: OFF', cx + sw / 2 + 4, floorY + 20, 1, C.ink, null);
   present(ctx, w, h, 0);
 }

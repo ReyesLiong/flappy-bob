@@ -17,8 +17,7 @@ Then open http://localhost:5173 in Chrome. Node version is in `.nvmrc` (`fnm use
 | --- | --- |
 | Space | Start, flap both wings, fly again after a crash |
 | F / J | Left wing / right wing |
-| 1 / 2 | On the title: Solo (one weight, side view) or Wings (two weights, view from behind) |
-| E | On the title: easy, medium or hard. Easy is sideways only in Wings: Bob holds his height and you steer through level hoops. Medium adds height with big hoops. Hard is the full game. Until you pick, it is easy when the camera is flying Bob and hard on keys. Best scores are kept apart |
+| Mouse | On the title: PLAY starts, MODE switches between the demo (a guided practice where nothing can crash Bob) and the normal game, CAMERA turns the camera on or off |
 | H | On the camera check: switch between watching swinging weights and watching hands flap up and down (the no rig fallback) |
 | P | Simulated pendulums on or off |
 | W / S | Pull or let out the left simulated string |

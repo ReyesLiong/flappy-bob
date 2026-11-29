@@ -1,5 +1,5 @@
 import { sound } from './audio/sound';
-import { applyDifficulty, config, wingsConfig, type Difficulty } from './game/config';
+import { config, wingsConfig } from './game/config';
 import { Game } from './game/game';
 import { WingsGame } from './game/wings';
 import { InputBus } from './input/bus';
@@ -8,7 +8,7 @@ import { SimPendulum } from './input/sim';
 import { Tracker } from './tracker/tracker';
 import { drawCalibration, previewPoint } from './ui/calibrate';
 import { drawDebug } from './ui/render';
-import { drawSoloPixel, drawTitlePixel, drawWingsPixel, type Coach } from './ui/renderPixel';
+import { drawSoloPixel, drawTitlePixel, drawWingsPixel, titleHit, type Coach } from './ui/renderPixel';
 
 type Screen = 'title' | 'play' | 'calibrate';
 type Mode = 'solo' | 'wings';
@@ -26,27 +26,18 @@ attachKeyboard(bus);
 
 let screen: Screen = 'title';
 // Wings is the hero mode and the default. Solo is the fallback on key 1.
-let mode: Mode = localStorage.getItem('flappybob.mode') === 'solo' ? 'solo' : 'wings';
+// Solo is no longer offered on the title. Its code stays (git tag solo-draft-1 is the fallback).
+let mode: Mode = 'wings';
 let debug = false;
 let simOn = false;
 const held = new Set<string>();
 
-// Difficulty. E on the title steps through easy, medium and hard. Until someone picks, it is easy when the
-// camera is flying Bob and hard on keys and simulated pendulums.
-const savedDifficulty = localStorage.getItem('flappybob.difficulty');
-let chosenDifficulty: Difficulty | null = savedDifficulty === 'easy' || savedDifficulty === 'medium' || savedDifficulty === 'hard' ? savedDifficulty : null;
-let difficulty: Difficulty = 'hard';
 /** True when the camera has at least one colour to follow, so the weights (or hands) can drive. */
 const cameraFlies = () => tracker.running && tracker.settings.some((t) => t.target !== null);
-function syncDifficulty() {
-  const want = chosenDifficulty ?? (cameraFlies() ? 'easy' : 'hard');
-  if (want === difficulty) return;
-  difficulty = want;
-  applyDifficulty(want);
-}
 
-// Best scores are kept apart for each difficulty, so an easy run cannot top the hard board.
-const bestKey = (m: Mode) => `flappybob.best${m === 'wings' ? '.wings' : ''}${difficulty === 'easy' ? '.flat' : difficulty === 'medium' ? '.easy' : ''}`; // medium was called easy before Sun 12:50
+// One normal game now (it gets harder as it goes), so one best score. v2: scores from the old
+// easy, medium and hard levels do not carry over.
+const bestKey = (m: Mode) => (m === 'wings' ? 'flappybob.best.wings.v2' : 'flappybob.best');
 const best = (m: Mode) => Number(localStorage.getItem(bestKey(m)) ?? 0) || 0;
 
 // The weights also work the menus, so nobody has to reach for the keyboard.
@@ -76,6 +67,9 @@ interface Tutorial {
   hoops: number; // hoops threaded when the hoop step began
 }
 let tutorial: Tutorial | null = null;
+// Two modes: the demo (this guided practice) and the normal game. The title's MODE button
+// switches. A laptop that has never seen the demo starts on it, and finishing it moves to normal.
+let demoMode = !localStorage.getItem(TUTORIAL_DONE);
 const STEPS = 5;
 
 function startTutorial() {
@@ -90,7 +84,10 @@ function startTutorial() {
 
 /** Leaves practice. `done` remembers that it was seen, `play` goes straight into the real game. */
 function endTutorial(done: boolean, play: boolean) {
-  if (done) localStorage.setItem(TUTORIAL_DONE, '1');
+  if (done) {
+    localStorage.setItem(TUTORIAL_DONE, '1');
+    demoMode = false;
+  }
   tutorial = null;
   wings.practice = false;
   wings.hoopsOn = true;
@@ -181,15 +178,13 @@ bus.onFlap((e) => {
 });
 
 function startPlay() {
-  // The first Wings flight on this laptop is the practice.
-  if (mode === 'wings' && !tutorial && !localStorage.getItem(TUTORIAL_DONE)) return startTutorial();
+  if (demoMode && !tutorial) return startTutorial();
   fresh();
   screen = 'play';
 }
 
 /** New attempt: reset the game and put the simulated strings back to the hover length, in step. */
 function fresh() {
-  syncDifficulty();
   menuHold = 0;
   stilled = false;
   current().reset();
@@ -263,20 +258,6 @@ window.addEventListener('keydown', (e) => {
       simOn = !simOn;
       applySim();
       break;
-    case 'Digit1':
-      if (screen === 'title') setMode('solo');
-      break;
-    case 'Digit2':
-      if (screen === 'title') setMode('wings');
-      break;
-    case 'KeyE':
-      if (screen === 'title') {
-        syncDifficulty();
-        chosenDifficulty = difficulty === 'easy' ? 'medium' : difficulty === 'medium' ? 'hard' : 'easy';
-        localStorage.setItem('flappybob.difficulty', chosenDifficulty);
-        syncDifficulty();
-      }
-      break;
     case 'KeyC':
       if (screen === 'calibrate') screen = 'title';
       else {
@@ -314,6 +295,17 @@ window.addEventListener('keyup', (e) => held.delete(e.code));
 window.addEventListener('blur', () => held.clear());
 
 canvas.addEventListener('click', (e) => {
+  if (screen === 'title') {
+    sound.unlock();
+    const hit = titleHit(e.clientX, e.clientY, cssH);
+    if (hit === 'play') startPlay();
+    else if (hit === 'mode') demoMode = !demoMode;
+    else if (hit === 'camera') {
+      if (tracker.running || tracker.status === 'starting') tracker.turnOff();
+      else void tracker.startCamera();
+    }
+    return;
+  }
   if (screen !== 'calibrate' || !tracker.running) return;
   const p = previewPoint(e.clientX, e.clientY, tracker);
   if (p) tracker.sampleAt(p.x, p.y);
@@ -365,7 +357,6 @@ function frame(now: number) {
     simL.update(dt, pullAny);
   }
   tracker.update(now, dt, pullL, pullR);
-  if (screen === 'title') syncDifficulty(); // so the title shows what the next flight will use
   const camera = cameraFlies();
   const menu = { camera, hands: tracker.control === 'hands', hold: camera ? menuStep(dt) : 0 };
 
@@ -393,7 +384,7 @@ function frame(now: number) {
       tracker.status === 'synthetic' ? [tracker.synth.models[0].crossings, tracker.synth.models[1].crossings] : null;
     drawCalibration(ctx, cssW, cssH, tracker, truth);
   } else {
-    drawTitlePixel(ctx, cssW, cssH, clock, mode, simOn, tracker.running, difficulty, menu);
+    drawTitlePixel(ctx, cssW, cssH, clock, demoMode, tracker.running, menu);
   }
 
   if (debug) {
@@ -411,7 +402,7 @@ function frame(now: number) {
             `tempo L ${wings.tempo[0].toFixed(2)}  R ${wings.tempo[1].toFixed(2)}  diff ${wings.tempoDiff.toFixed(2)}`,
           ];
     drawDebug(ctx, cssH, [
-      `fps ${fps.toFixed(0)}   ${mode}   ${difficulty}   screen ${screen}   phase ${current().phase}`,
+      `fps ${fps.toFixed(0)}   ${mode}   screen ${screen}   phase ${current().phase}`,
       ...state,
       `gravity ${config.gravity}  kick ${config.kick}  drag ${config.drag}`,
       bobLine(0),

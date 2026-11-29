@@ -109,6 +109,14 @@ export class Tracker {
     }
   }
 
+  /** The title's camera button: off for good, until it is turned on again. */
+  turnOff() {
+    this.stopCamera();
+    this.status = 'off';
+    this.release();
+    localStorage.removeItem(CAMERA_FLAG);
+  }
+
   stopCamera() {
     const stream = this.video?.srcObject as MediaStream | null;
     stream?.getTracks().forEach((t) => t.stop());

@@ -208,7 +208,8 @@ export class WingsGame {
     }
     if (this.y > config.floor - r) return this.crash('floor');
 
-    const step = wc.speed * dt;
+    // Faster as the hoops go by.
+    const step = (wc.speed + (wc.speedMax - wc.speed) * clamp(this.threaded / wc.rampHoops, 0, 1)) * dt;
     this.travelled += step;
     for (const h of this.hoops) {
       h.d -= step;
@@ -238,12 +239,16 @@ export class WingsGame {
       if (d > wc.far) return;
       // A gentle start: the first two hoops are big and dead ahead.
       const easy = this.count < 2;
-      const r = easy ? wc.hoopRadius * 1.25 : Math.max(wc.hoopRadiusMin, wc.hoopRadius - this.count * wc.hoopShrink);
+      // Harder as the game goes on: k runs from 0 at the start to 1 after rampHoops hoops.
+      // Hoops shrink, and the moves between them grow from a gentle share to the full step.
+      const k = clamp((this.count - 2) / wc.rampHoops, 0, 1);
+      const reach = wc.easeStart + (1 - wc.easeStart) * k;
+      const r = easy ? wc.hoopRadius * 1.2 : wc.hoopRadius + (wc.hoopRadiusMin - wc.hoopRadius) * k;
       let x = 0;
       let y = 0.5;
       if (last && !easy) {
-        x = clamp(last.x + (Math.random() * 2 - 1) * wc.hoopXStep, -wc.hoopXRange, wc.hoopXRange);
-        if (!wc.flat && !this.practice) y = clamp(last.y + (Math.random() * 2 - 1) * wc.hoopYStep, wc.hoopYMin, wc.hoopYMax);
+        x = clamp(last.x + (Math.random() * 2 - 1) * wc.hoopXStep * reach, -wc.hoopXRange * reach, wc.hoopXRange * reach);
+        if (!wc.flat && !this.practice) y = clamp(last.y + (Math.random() * 2 - 1) * wc.hoopYStep * reach, wc.hoopYMin, wc.hoopYMax);
       }
       this.hoops.push({ d, x, y, r, done: false });
       this.count++;

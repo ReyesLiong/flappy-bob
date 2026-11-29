@@ -43,57 +43,23 @@ export const wingsConfig = {
   bobRadius: 0.045,
 
   cameraBack: 1.2, // how far the camera sits behind Bob, in depth units
-  speed: 2, // depth units per second
+  // One normal game. It starts gentle (big hoops, small moves between them, slow) and reaches
+  // the values marked "at full difficulty" after rampHoops hoops.
+  speed: 1.6, // depth units per second at the start
+  speedMax: 2.1, // at full difficulty
   firstHoop: 9,
   hoopSpacing: 6, // so a hoop arrives every hoopSpacing / speed seconds
   far: 16,
-  hoopRadius: 0.2,
-  hoopRadiusMin: 0.13,
-  hoopShrink: 0.005, // per hoop
-  hoopXRange: 0.4,
-  hoopXStep: 0.3,
+  hoopRadius: 0.3, // at the start
+  hoopRadiusMin: 0.16, // at full difficulty
+  hoopXRange: 0.4, // at full difficulty
+  hoopXStep: 0.3, // at full difficulty
   hoopYMin: 0.28,
   hoopYMax: 0.7,
-  hoopYStep: 0.18,
-  /** Easy: Bob holds his height by himself and every hoop is level, so the weights only steer left and right. */
+  hoopYStep: 0.18, // at full difficulty
+  rampHoops: 25, // hoops until full difficulty
+  easeStart: 0.35, // share of the full range and steps that the first hoops use
+  /** Bob holds his height by himself and every hoop is level. Off in the normal game, kept for tuning. */
   flat: false,
 };
 
-// Difficulty. Hard is the tuning above. Medium changes only the values listed here: bigger
-// hoops and gaps, a gentler course and a little more time to line up. Easy is medium with
-// Wings flown sideways only (`flat`): no height to hold. Solo has no sideways, so its easy is
-// its medium. Easy is the default when the camera is flying Bob.
-export type Difficulty = 'easy' | 'medium' | 'hard';
-
-const mediumSolo: Partial<typeof config> = {
-  speed: 0.26,
-  gapStart: 0.5,
-  gapMin: 0.36,
-  gapShrink: 0.004,
-  maxGapShift: 0.16,
-};
-const mediumWings: Partial<typeof wingsConfig> = {
-  flat: false,
-  speed: 1.7,
-  hoopRadius: 0.28,
-  hoopRadiusMin: 0.21,
-  hoopShrink: 0.003,
-  hoopXRange: 0.3,
-  hoopXStep: 0.22,
-  hoopYStep: 0.13,
-};
-
-const pick = <T extends object>(from: T, like: Partial<T>): Partial<T> => {
-  const out: Partial<T> = {};
-  for (const k of Object.keys(like) as (keyof T)[]) out[k] = from[k];
-  return out;
-};
-const easyWings: Partial<typeof wingsConfig> = { ...mediumWings, flat: true };
-const hardSolo = pick(config, mediumSolo);
-const hardWings = pick(wingsConfig, mediumWings);
-
-/** Call only when the difficulty changes, so values tuned in the console survive a new attempt. */
-export function applyDifficulty(d: Difficulty) {
-  Object.assign(config, d === 'hard' ? hardSolo : mediumSolo);
-  Object.assign(wingsConfig, d === 'easy' ? easyWings : d === 'medium' ? mediumWings : hardWings);
-}
