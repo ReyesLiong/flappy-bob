@@ -15,7 +15,7 @@ const SLOT_RGB: [number, number, number][] = [
 ];
 const SLOT_CSS = SLOT_RGB.map(([r, g, b]) => `rgb(${r}, ${g}, ${b})`);
 
-export function drawCalibration(ctx: Ctx, w: number, h: number, tracker: Tracker, truth: [number, number] | null) {
+export function drawCalibration(ctx: Ctx, w: number, h: number, tracker: Tracker, _truth: [number, number] | null) {
   drawPaper(ctx, w, h, 0);
   const pad = h * 0.04;
   ctx.fillStyle = INK;
@@ -51,39 +51,11 @@ export function drawCalibration(ctx: Ctx, w: number, h: number, tracker: Tracker
       ctx.textAlign = i === 0 ? 'left' : 'right';
       ctx.fillText(i === 0 ? 'LEFT WEIGHT' : 'RIGHT WEIGHT', view.x + (i === 0 ? small * 0.5 : view.w - small * 0.5), view.y + small * 0.4);
     }
-    const hands = tracker.control === 'hands';
+    // On the picture: what each weight matched, and a ring that flashes white on every flap.
     for (const i of [0, 1] as const) {
       if (!tracker.settings[i].target) continue;
       const sw = tracker.swings[i];
       const blob = tracker.blobs[i];
-      // The zone this colour is looked for in
-      const z = tracker.settings[i].zone;
-      const zx = view.x + z.x0 * view.w;
-      const zw = (z.x1 - z.x0) * view.w;
-      ctx.strokeStyle = SLOT_CSS[i];
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([3, 5]);
-      ctx.strokeRect(zx + 1, view.y + 1, zw - 2, view.h - 2);
-      ctx.setLineDash([]);
-      ctx.lineWidth = 2;
-      if (sw.amp > 0) {
-        // Dead band and centre line: upright for a swinging weight, level for a flapping hand
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
-        ctx.strokeStyle = '#fff';
-        ctx.setLineDash([8, 6]);
-        ctx.beginPath();
-        if (hands) {
-          ctx.fillRect(zx, view.y + (sw.centre - sw.band) * s, zw, sw.band * 2 * s);
-          ctx.moveTo(zx, view.y + sw.centre * s);
-          ctx.lineTo(zx + zw, view.y + sw.centre * s);
-        } else {
-          ctx.fillRect(view.x + (sw.centre - sw.band) * s, view.y, sw.band * 2 * s, view.h);
-          ctx.moveTo(view.x + sw.centre * s, view.y);
-          ctx.lineTo(view.x + sw.centre * s, view.y + view.h);
-        }
-        ctx.stroke();
-        ctx.setLineDash([]);
-      }
       if (blob.found) {
         const bx = view.x + blob.x * s;
         const by = view.y + blob.y * s;
@@ -92,10 +64,6 @@ export function drawCalibration(ctx: Ctx, w: number, h: number, tracker: Tracker
         ctx.lineWidth = flash ? 5 : 3;
         ctx.beginPath();
         ctx.arc(bx, by, 22 * s + 6, 0, Math.PI * 2);
-        ctx.moveTo(bx - 34 * s, by);
-        ctx.lineTo(bx + 34 * s, by);
-        ctx.moveTo(bx, by - 34 * s);
-        ctx.lineTo(bx, by + 34 * s);
         ctx.stroke();
       }
     }
@@ -119,80 +87,51 @@ export function drawCalibration(ctx: Ctx, w: number, h: number, tracker: Tracker
   ctx.lineWidth = 3;
   ctx.strokeRect(view.x, view.y, view.w, view.h);
 
-  // Readout column: one block per weight
+  // Readout column: one big flaps-per-second number per weight, and one line on what to do.
   const rx = view.x + view.w + pad;
+  const maxW = w - rx - pad * 0.5;
   let ry = view.y;
-  const big = Math.round(h * 0.11);
+  const big = Math.round(h * 0.13);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  let dull = false;
   let stray = '';
   for (const i of [0, 1] as const) {
     const sw = tracker.swings[i];
     const blob = tracker.blobs[i];
     const t = tracker.settings[i].target;
+    if (t && blob.stray > Math.max(60, blob.count * 0.5)) stray = SLOT_NAME[i];
+    ctx.fillStyle = INK;
+    ctx.font = `bold ${small}px ${MONO}`;
+    ctx.fillText(`${SLOT_NAME[i].toUpperCase()} WEIGHT`, rx, ry);
+    ry += small * 1.3;
     ctx.fillStyle = ACCENT;
     ctx.font = `bold ${big}px ${MONO}`;
-    ctx.fillText(String(sw.flaps), rx, ry);
-    if (t) {
-      // Swatch of the chosen colour, beside the flap count
-      const sx = w - pad - small * 4;
-      ctx.fillStyle = `hsl(${t.h}, ${Math.round(t.s * 100)}%, 50%)`;
-      ctx.fillRect(sx, ry + small, small * 4, small * 2.4);
-      ctx.strokeRect(sx, ry + small, small * 4, small * 2.4);
-      if (t.s < 0.35) dull = true;
-      if (blob.stray > Math.max(60, blob.count * 0.5)) stray = SLOT_NAME[i];
-    }
-    ry += big * 1.02;
+    const num = sw.flapsPerSec.toFixed(1);
+    ctx.fillText(num, rx, ry);
+    const nw = ctx.measureText(num).width;
     ctx.fillStyle = INK;
     ctx.font = `${small}px ${MONO}`;
-    const lines = [
-      `${SLOT_NAME[i]} weight flaps${truth === null ? '' : `   (true: ${truth[i]})`}`,
-      t
-        ? `${sw.flapsPerSec.toFixed(2)} flaps/s   swing ${sw.amp.toFixed(0)} px`
-        : `click it in the ${SLOT_NAME[i]} half`,
-      t ? `${blob.found ? `seen, ${blob.count} px${blob.moving > 0.04 ? ', moving' : ''}` : 'still or hidden'}   hue ${t.h.toFixed(0)} +-${tracker.settings[i].hueTol}${tracker.settings[i].satMin === null ? '' : `  sat ${Math.round(tracker.settings[i].satMin! * 100)}+`}` : '',
-    ];
-    for (const line of lines) {
-      ctx.fillText(line, rx, ry, w - rx - pad * 0.5);
-      ry += small * 1.45;
-    }
-    ry += small * 0.4;
+    ctx.fillText('flaps/s', rx + nw + small * 0.5, ry + big * 0.55);
+    ry += big * 1.02;
+    const status = !t ? `click it in the ${SLOT_NAME[i]} half` : blob.found ? 'tracking' : 'not seen: swing it';
+    ctx.fillText(status, rx, ry, maxW);
+    ry += small * 2.2;
   }
-  ctx.fillStyle = INK;
-  for (const line of [
-    `watching   ${tracker.control === 'hands' ? 'hands flapping up and down' : 'weights swinging'}`,
-    `picture    ${tracker.status}, ${tracker.fps.toFixed(0)} fps`,
-  ]) {
-    ctx.fillText(line, rx, ry, w - rx - pad * 0.5);
+  // Only the warnings that need action.
+  ctx.fillStyle = ACCENT;
+  ctx.font = `${small}px ${MONO}`;
+  const warn: string[] = [];
+  if (tracker.control === 'hands') warn.push('watching hands (H for weights)');
+  if (tracker.running && tracker.fps < 20) warn.push(`too dark: ${tracker.fps.toFixed(0)} fps`);
+  if (stray) warn.push(`something else matches the ${stray} weight`);
+  if (tracker.note && performance.now() - tracker.noteAt < 5000) warn.push(tracker.note);
+  for (const line of warn) {
+    ctx.fillText(line, rx, ry, maxW);
     ry += small * 1.45;
   }
-  ctx.fillStyle = ACCENT;
-  if (dull) {
-    ctx.fillText('a colour is dull: wrap that weight', rx, ry);
-    ctx.fillText('in something brighter', rx, ry + small * 1.45);
-    ry += small * 3.1;
-  }
-  if (tracker.note && performance.now() - tracker.noteAt < 5000) {
-    ctx.fillText(tracker.note, rx, ry, w - rx - pad * 0.5);
-    ry += small * 1.6;
-  }
-  if (stray) {
-    ctx.fillText(`something else in view matches the`, rx, ry);
-    ctx.fillText(`${stray} colour: move it or press [`, rx, ry + small * 1.45);
-  }
-  // Help, under the preview
+  // Help, under the preview: one line.
   ctx.fillStyle = INK;
-  let hy = view.y + view.h + small;
-  const help = [
-    'Both weights are green, told apart by side: keep each in its own half. If one is missed, hold it still and click it.',
-    '[ and ] tighten or loosen the match.   Backspace goes back to the built-in colours.   H: weights or hands.',
-    'V switches to a synthetic test picture (W/S and arrows up/down pull its strings).   C or Esc goes back.',
-  ];
-  for (const line of help) {
-    ctx.fillText(line, view.x, hy, w - view.x * 2);
-    hy += small * 1.45;
-  }
+  ctx.fillText('Keep each weight in its own half. Missed? Hold it still and click it.   H: hands   Esc: back', view.x, view.y + view.h + small, w - view.x * 2);
 }
 
 function drawMasks(ctx: Ctx, tracker: Tracker) {
