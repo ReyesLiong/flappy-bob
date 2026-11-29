@@ -912,12 +912,12 @@ function pancakeBehind(x: number, y: number, r: number, since: number) {
 }
 
 /** How long the result card waits, so it does not cover the show. */
-const CARD_DELAY = { floor: 0.9, hoop: 1.4, obstacle: 1.45 };
+const CARD_DELAY = { floor: 0.9, hoop: 1.4, rim: 1.45, obstacle: 1.45 };
 
 // ---------- Wings ----------
 
 const wfx = new PixFx();
-const wstate = { lastPass: -10, lastPhase: 'ready', lastWing: [0, 0], crashX: 0, crashY: 0.5, dir: 1, trailAt: 0, late: false };
+const wstate = { lastPass: -10, lastPhase: 'ready', lastWing: [0, 0], crashX: 0, crashY: 0.5, dir: 1, trailAt: 0, late: false, landed: false };
 
 export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bus: InputBus, best: number) {
   const W = begin(w, h);
@@ -934,6 +934,7 @@ export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bu
     wstate.dir = hit && game.x < hit.x ? -1 : 1;
     wstate.trailAt = 0;
     wstate.late = false;
+    wstate.landed = false;
   }
   const crashed = game.phase === 'crashed';
   const camX = game.x * 0.5;
@@ -1009,10 +1010,11 @@ export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bu
   if (since >= 0 && since < 0.3 && game.phase !== 'ready') dottedRing(wfx.ringX, wfx.ringY, wfx.ringR + since * 140, 40, C.goldLight);
 
   const sh = ground;
-  if (!crashed || game.crashKind === 'floor') {
+  if (!crashed || game.crashKind !== 'hoop') {
+    const flat = crashed && (game.crashKind === 'floor' || wstate.landed);
     b.fillStyle = 'rgba(40, 80, 30, 0.35)';
     b.beginPath();
-    b.ellipse(Math.round(sh.x), Math.round(sh.y - 1), br * (crashed ? 3.6 : 1.6), Math.max(1, br * 0.3), 0, 0, Math.PI * 2);
+    b.ellipse(Math.round(sh.x), Math.round(sh.y - 1), br * (flat ? 3.6 : 1.6), Math.max(1, br * 0.3), 0, 0, Math.PI * 2);
     b.fill();
   }
 
@@ -1026,8 +1028,36 @@ export function drawWingsPixel(ctx: B, w: number, h: number, game: WingsGame, bu
       wstate.late = true;
       wfx.feathers(ground.x + 6, ground.y - 70, 1, 0);
     }
+  } else if (game.crashKind === 'rim') {
+    // Bonk: flat against the ring for a stunned moment, then he peels off, drops and lands as a
+    // pancake. The same show as hitting a stack in Solo.
+    const since = game.crashedFor;
+    const STUCK = 0.3;
+    const DROP = 0.5;
+    const fell = since - STUCK - DROP;
+    if (since < STUCK) {
+      impactRays(bob.x, bob.y, since);
+      b.save();
+      b.translate(bob.x + Math.round((rnd() * 2 - 1) * 1.5), bob.y + Math.round((rnd() * 2 - 1) * 1.5));
+      b.scale(1.4, 0.7);
+      bobBehind(0, 0, br, 0, 0.5, 0.5);
+      b.restore();
+    } else if (fell < 0) {
+      const k = (since - STUCK) / DROP;
+      bobBehind(bob.x, bob.y + (ground.y - br * 0.5 - bob.y) * k * k, br, wstate.dir * k * 9, 0.5, 0.5);
+    } else {
+      if (!wstate.landed) {
+        wstate.landed = true;
+        wfx.shake = 0.3;
+        wfx.punch = 0.6;
+        wfx.dust(ground.x, ground.y, 24);
+        wfx.feathers(ground.x, ground.y - br, 8, 70);
+      }
+      pancakeBehind(ground.x, ground.y - 1, br, fell);
+      if (fell > 0.2) dizzyStars(ground.x, ground.y - br * 2.2, since);
+    }
   } else {
-    // Missed: a stunned moment against the rim, then he sails off into the sky and twinkles out.
+    // Missed: a stunned moment in mid air, then he sails off into the sky and twinkles out.
     const since = game.crashedFor;
     const tx = cx + wstate.dir * W * 0.27;
     const ty = H * 0.11;

@@ -1,10 +1,13 @@
 // What the result card says after a crash. Our own lines, kept short enough for the card.
 
-export type CrashKind = 'floor' | 'hoop' | 'obstacle';
+// floor: hit the ground. hoop: flew past a hoop without touching it. rim: flew into the ring itself.
+// obstacle: hit a stack in Solo.
+export type CrashKind = 'floor' | 'hoop' | 'rim' | 'obstacle';
 
 const HEADLINE: Record<CrashKind, string> = {
   floor: 'SPLAT!',
   hoop: 'MISSED!',
+  rim: 'BONK!',
   obstacle: 'BONK!',
 };
 
@@ -22,8 +25,16 @@ const LINES: Record<CrashKind, string[]> = {
     'THE HOOP WAS OVER THERE',
     'THE WINGS STOPPED TALKING',
     'LEFT WING BLAMES RIGHT WING',
-    'CLOSE. NOT CLOSE ENOUGH',
+    'NOT EVEN CLOSE',
     'BOB WENT HIS OWN WAY',
+  ],
+  rim: [
+    'BOB FOUND THE RIM',
+    'THE HOLE IS IN THE MIDDLE',
+    'CLOSE. NOT CLOSE ENOUGH',
+    'THAT ONE DID NOT MOVE',
+    'HEAD FIRST. BOLD CHOICE',
+    'RING 1, BOB 0',
   ],
   obstacle: [
     'BOB FOUND THE BRASS',

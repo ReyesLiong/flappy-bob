@@ -91,7 +91,7 @@ const thud = (delay = 0) => {
  * Each kind of crash gets its own little score, timed to the animation in renderPixel.ts.
  * floor: a thud, then four sad falling notes.
  * hoop: a clang off the rim, a rising whistle as Bob sails away, a ding as he vanishes.
- * obstacle: a bonk, a falling whistle as he drops, a thud when he lands.
+ * obstacle and rim: a bonk, a falling whistle as he drops, a thud when he lands.
  */
 function crash(kind: CrashKind) {
   if (kind === 'floor') {

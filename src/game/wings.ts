@@ -204,7 +204,8 @@ export class WingsGame {
       if (!h.done && h.d <= 0) {
         h.done = true;
         const miss = Math.hypot(this.x - h.x, this.y - h.y);
-        if (miss > h.r - r * 0.6) return this.crash('hoop');
+        // Touching the ring is a bonk. Passing clean outside it is a miss.
+        if (miss > h.r - r * 0.6) return this.crash(miss > h.r + r ? 'hoop' : 'rim');
         this.threaded++;
         this.passTime = this.time;
         this.passBullseye = miss < h.r * 0.3;
