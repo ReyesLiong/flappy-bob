@@ -78,7 +78,7 @@ Once one pendulum was flying Bob, Reyes proposed giving each pendulum its own wi
 
 ## Team
 
-Built by Reyes Liong, Vatsal and Anant: two Part IA engineers and one natural scientist.
+Built by Reyes, Vatsal and Anant: two Part IA engineers and one natural scientist.
 
 ## AI use
 
