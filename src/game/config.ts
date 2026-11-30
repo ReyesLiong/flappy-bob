@@ -68,6 +68,9 @@ export const wingsConfig = {
   assist: 0.9,
   assistHold: 6,
   assistHoops: 12,
+  // With real pendulums the nudge is this strength from the first hoop to the last, instead of
+  // the schedule above (which still applies to keyboard, simulated pendulums and hands).
+  assistPendulum: 0.2,
   easeStart: 0.35, // share of the full range and steps that the first hoops use
   /** Bob holds his height by himself and every hoop is level. Off in the normal game, kept for tuning. */
   flat: false,

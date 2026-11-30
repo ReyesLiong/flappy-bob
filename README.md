@@ -29,7 +29,7 @@ Each visit runs one flow:
 2. **Demo:** a playground where nothing can crash Bob. Fly through 3 hoops to finish it.
 3. **Now for real:** the hoops count. Each stage opens with a 3, 2, 1 countdown.
 
-The game starts gently and gets harder up to hoop 12: smaller hoops, bigger moves between them, more speed. A light steering assist helps for the first 6 hoops and is gone by hoop 12.
+The game starts gently and gets harder up to hoop 12: smaller hoops, bigger moves between them, more speed. With real pendulums a light steering assist (0.2) stays on for the whole flight. With the keyboard, simulated pendulums or hands, a stronger assist helps for the first 6 hoops and is gone by hoop 12.
 
 No rig to hand? Press **P** for simulated pendulums (W/S and the up and down arrows pull the two strings), or tap **F** and **J** to flap each wing.
 

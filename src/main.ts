@@ -167,6 +167,9 @@ function tutorialStep(dt: number, _hands: boolean): Coach {
 
 // Every input source arrives here as a flap.
 bus.onFlap((e) => {
+  // Real pendulums (the camera reading swinging weights) get their own fixed nudge. The latest
+  // flap decides, so a weight dropping out of view for a moment does not switch it.
+  wings.pendulums = e.source === 'tracker' && tracker.control === 'weights';
   // The release gesture: this weight was quiet, and its first swing is a wide one.
   let released = false;
   if (e.source === 'tracker') {
