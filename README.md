@@ -10,7 +10,9 @@ There are no sensors and no electronics in the controller. The laptop's built-in
 
 ## Play it
 
-Needs Node (version in `.nvmrc`, `fnm use`) and pnpm.
+**Online:** https://reyesliong.github.io/flappy-bob/ (Chrome, allow the camera). Without a rig, press P for simulated pendulums or tap F and J.
+
+**Locally:** needs Node (version in `.nvmrc`, `fnm use`) and pnpm.
 
 ```
 pnpm install
@@ -86,6 +88,10 @@ CamHack allowed AI tools without limit, provided their use was described. Most o
 - `PLAN.md`: the design plan written during the event. Kept as a record; parts are out of date.
 - `CLAUDE.md`: working notes for the AI assistant, which also document how each part of the code behaves.
 - `AI-USAGE.md`: the AI usage log submitted with the project.
+
+## Licence
+
+MIT, see LICENSE.
 
 ## Status
 
