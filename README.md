@@ -6,9 +6,9 @@ Two weights swing on strings in front of a laptop camera. Every swing flaps one 
 
 There are no sensors and no electronics in the controller. The laptop's built-in camera finds the two weights by colour and counts their swings. Everything runs in the browser, offline.
 
-[![Watch the 90 second demo: the real weights beside the game they are flying](docs/demo-thumbnail.jpg)](https://reyesliong.github.io/flappy-bob/demo.mp4)
+[![Watch the 60 second demo: the real weights beside the game they are flying](docs/demo-thumbnail.jpg)](https://reyesliong.github.io/flappy-bob/demo.mp4)
 
-**[Watch the 90 second demo](https://reyesliong.github.io/flappy-bob/demo.mp4)** (with game sound). Full quality download on the [v1.0 release](https://github.com/ReyesLiong/flappy-bob/releases/tag/v1.0).
+**[Watch the 60 second demo](https://reyesliong.github.io/flappy-bob/demo.mp4)** (with game sound). Full quality download on the [v1.0 release](https://github.com/ReyesLiong/flappy-bob/releases/tag/v1.0).
 
 ## Play it
 
