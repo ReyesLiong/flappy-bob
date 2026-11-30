@@ -1,5 +1,7 @@
 # Flappy Bob (CamHack 2026)
 
+**Status: finished.** Won third place at CamHack 2026 (Sun 29 Nov 2026). Treat the repo as closed: no new features unless Reyes reopens it. The working rules below were for the event.
+
 The team's hackathon project. **Read PLAN.md before writing any code.** It holds the design, the rig, the modules and the milestones.
 Conventions in ~/dev/projects/CLAUDE.md also apply (they load automatically).
 

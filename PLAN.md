@@ -1,3 +1,5 @@
+> **Historical record.** This is the plan written during CamHack 2026. It is kept as it was and parts are out of date: the weights ended up both green, red and pink were dropped, and the difficulty, demo and start flow changed on Sunday. README.md describes the finished game, and the rig page link below is a private Claude artifact.
+
 # Flappy Bob: build plan
 
 Status (Sat 28 Nov, 23:40): Wings is the hero mode and the default. The tracker follows two weights by colour (green left, pink right), tested on a synthetic picture only. The game has sound, a timing aware sync measure, a sync bar, live weight panels and two easy hoops at the start. Solo is the fallback (git tag `solo-draft-1`). Nothing has been tried on a real weight or a real camera picture yet.
