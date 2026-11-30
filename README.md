@@ -72,13 +72,13 @@ To start or restart without touching the laptop, stop both weights, pull one out
 
 ## Where the idea came from
 
-Reyes wanted a physical device at the centre of the demo, something that would work live at a noisy judging table. The starting point was taking familiar games and making them go out of sync. Pendulums came next, with each weight as its own input, and then the question of how to control them in real time, which led to changing the string length by hand. Two of the team study mechanics, where the pendulum is the first thing you meet.
+Reyes wanted a physical device at the centre of the demo, something that would work live at a noisy judging table. The starting point was taking familiar games and making them go out of sync. Pendulums came next, with each weight as its own input, and then the question of how to control them in real time, which led to changing the string length by hand.
 
 Once one pendulum was flying Bob, Reyes proposed giving each pendulum its own wing, so that two weights steer in two directions and the game becomes a flight into the screen. Going out of sync is then how you turn.
 
 ## Team
 
-Built by Reyes, Vatsal and Anant: two Part IA engineers and one natural scientist.
+Built by Reyes, Vatsal and Anant.
 
 ## AI use
 
